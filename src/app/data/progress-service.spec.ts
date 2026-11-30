@@ -1,175 +1,300 @@
 import { TestBed } from '@angular/core/testing';
+import type { Provider } from '@angular/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Catalog } from '../core/catalog';
 import { localDay } from '../core/days';
+import { Clock } from '../platform/clock';
 import { SafeStorage } from '../platform/storage';
 import { BannerStore } from '../state/banner-store';
+import { CATALOG as CATALOG_TOKEN } from '../state/catalog-token';
 import { MESSAGES } from '../state/messages';
 import { SettingsStore } from '../state/settings-store';
 import { HistoryService } from './history-service';
-import { PROGRESS_KEY, RECENT_ATTEMPTS_KEY } from './progress-storage';
+import { PROGRESS_KEY, ProgressStorage, type StoredProgressV4 } from './progress-storage';
 import { SENTENCE_IDS, type Attempt, ProgressService } from './progress-service';
 
+const NOW = Date.parse('2026-11-30T12:00:00Z');
 const LINE = 'I must\'ve <b>hit the snooze button</b> like four times this morning.';
 const PLAIN = 'I must\'ve hit the snooze button like four times this morning.';
+const OTHER = 'A second sentence for the same topic.';
 
-function setup(
-  sentenceIds: Map<string, string> = new Map([[LINE, 'sentence-uuid']]),
-  storage?: SafeStorage,
-) {
-  TestBed.resetTestingModule();
-  TestBed.configureTestingModule({
-    providers: [
-      { provide: SENTENCE_IDS, useValue: sentenceIds },
-      ...(storage ? [{ provide: SafeStorage, useValue: storage }] : []),
-    ],
-  });
+const CATALOG: Catalog = {
+  loadedAt: '2026-11-30T00:00:00Z',
+  topics: [
+    { id: 'topic-a', name: 'A' },
+    { id: 'topic-b', name: 'B' },
+  ],
+  sentences: [
+    { id: 's1', topicId: 'topic-a', text: LINE },
+    { id: 's2', topicId: 'topic-a', text: OTHER },
+  ],
+};
 
+const IDS = new Map([[LINE, 's1'], [OTHER, 's2']]);
+
+function attempt(overrides: Partial<Attempt> = {}): Attempt {
   return {
-    progress: TestBed.inject(ProgressService),
+    line: LINE,
+    baseText: PLAIN,
+    transcript: PLAIN,
+    stars: 4,
+    status: 'scored',
+    attemptId: 'a1',
+    extra: false,
+    mode: 'speech',
+    correct: null,
+    ...overrides,
   };
 }
 
-const scored: Attempt = {
-  line: LINE,
-  baseText: PLAIN,
-  transcript: PLAIN,
-  stars: 5,
-  status: 'scored',
-};
-
-function storageKeys() {
-  return Object.keys(localStorage).filter((k) => k.startsWith('shadowing.'));
+function clearStorage(): void {
+  for (const key of Object.keys(localStorage).filter((k) => k.startsWith('shadowing.'))) {
+    localStorage.removeItem(key);
+  }
 }
 
-function storedProgress() {
-  return JSON.parse(localStorage.getItem(PROGRESS_KEY)!);
+function storedProgress(): StoredProgressV4 {
+  return JSON.parse(localStorage.getItem(PROGRESS_KEY)!) as StoredProgressV4;
 }
 
-function storedAttempts() {
-  return JSON.parse(localStorage.getItem(RECENT_ATTEMPTS_KEY)!);
+function setup(initial: Record<string, unknown> = {}, storage?: SafeStorage) {
+  clearStorage();
+  for (const [key, value] of Object.entries(initial)) {
+    localStorage.setItem(key, JSON.stringify(value));
+  }
+  const providers: Provider[] = [
+    { provide: CATALOG_TOKEN, useValue: CATALOG },
+    { provide: SENTENCE_IDS, useValue: IDS },
+    { provide: Clock, useValue: { now: () => NOW, ticks: () => 0 } },
+    ...(storage ? [{ provide: SafeStorage, useValue: storage }] : []),
+  ];
+  TestBed.resetTestingModule();
+  TestBed.configureTestingModule({ providers });
+
+  const storageService = TestBed.inject(ProgressStorage);
+  const scheduled = vi.spyOn(storageService, 'recordScheduledAttempt');
+  const unlock = vi.spyOn(storageService, 'unlockNext');
+  return {
+    progress: TestBed.inject(ProgressService),
+    history: TestBed.inject(HistoryService),
+    settings: TestBed.inject(SettingsStore),
+    scheduled,
+    unlock,
+  };
 }
 
 beforeEach(() => {
   vi.restoreAllMocks();
-  for (const key of storageKeys()) { localStorage.removeItem(key); }
+  clearStorage();
 });
 
-describe('ProgressService', () => {
-  it('records per-sentence progress, daily time and a bounded recent attempt', () => {
-    const { progress } = setup();
+describe('ProgressService scheduling', () => {
+  it('schedules one final result and unlocks on graduation', () => {
+    const { progress, scheduled, unlock } = setup();
+    progress.startSession('speaking', 'topic-a', 10);
 
-    progress.startSession('speaking', null, 10);
-    progress.record(scored);
-    progress.endSession(60_000);
+    progress.record(attempt({ attemptId: 'a1' }));
+    expect(scheduled).toHaveBeenCalledWith(expect.objectContaining({
+      sentenceId: 's1',
+      rating: 'good',
+      result: expect.objectContaining({ state: 'learning' }),
+    }));
+
+    progress.record(attempt({ attemptId: 'a2' }));
+    progress.record(attempt({ attemptId: 'a3' }));
+
+    expect(scheduled).toHaveBeenCalledTimes(3);
+    expect(unlock).toHaveBeenCalledExactlyOnceWith(CATALOG, 'topic-a', NOW);
+  });
+
+  it('does not schedule extra practice', () => {
+    const { progress, scheduled, unlock } = setup();
+    progress.startSession('speaking', 'topic-a', 10);
+
+    progress.record(attempt({ stars: 5, attemptId: 'a4', extra: true }));
+
+    expect(scheduled).toHaveBeenCalledWith(expect.objectContaining({
+      attemptId: 'a4',
+      extra: true,
+      rating: 'easy',
+      result: null,
+    }));
+    expect(unlock).not.toHaveBeenCalled();
+    const data = storedProgress();
+    expect(data.sentences['s1']).toBeUndefined();
+    expect(data.days[localDay(new Date(NOW))].scoredAttempts).toBe(1);
+    expect(data.scheduledAttempts).toEqual([
+      expect.objectContaining({ sentenceId: 's1', extra: true }),
+    ]);
+  });
+
+  it('uses dictation correctness rather than stars', () => {
+    const { progress, scheduled } = setup();
+    progress.startSession('dictation', 'topic-a', 10);
+
+    progress.record(attempt({
+      line: OTHER,
+      baseText: OTHER,
+      transcript: OTHER,
+      stars: 1,
+      status: 'failed',
+      attemptId: 'a5',
+      mode: 'typing',
+      correct: true,
+    }));
+
+    expect(scheduled).toHaveBeenCalledWith(expect.objectContaining({
+      sentenceId: 's2',
+      rating: 'good',
+      mode: 'typing',
+      stars: 1,
+    }));
+  });
+
+  it('rates an incorrect dictation attempt as again', () => {
+    const { progress, scheduled } = setup();
+    progress.startSession('dictation', 'topic-a', 10);
+
+    progress.record(attempt({
+      mode: 'typing',
+      correct: false,
+      stars: null,
+      status: 'failed',
+      transcript: 'wrong words',
+    }));
+
+    expect(scheduled).toHaveBeenCalledWith(expect.objectContaining({
+      rating: 'again',
+      result: expect.objectContaining({ state: 'learning' }),
+    }));
+  });
+
+  it('rates a failed speech attempt as again', () => {
+    const { progress, scheduled } = setup();
+    progress.startSession('speaking', 'topic-a', 10);
+
+    progress.record(attempt({ stars: null, status: 'failed', transcript: '' }));
+
+    expect(scheduled).toHaveBeenCalledWith(expect.objectContaining({ rating: 'again' }));
+  });
+
+  it('writes nothing when no rating can be derived', () => {
+    const { progress, scheduled, history } = setup();
+    const refresh = vi.spyOn(history, 'refresh');
+    progress.startSession('speaking', 'topic-a', 10);
+
+    progress.record(attempt({ stars: null, status: 'scored', transcript: '' }));
+
+    expect(scheduled).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+    expect(localStorage.getItem(PROGRESS_KEY)).toBeNull();
+  });
+
+  it('reads the prior state from the SRS map before scheduling', () => {
+    const { progress, scheduled, unlock } = setup({
+      [PROGRESS_KEY]: {
+        version: 4,
+        sentences: {
+          s1: {
+            sentenceId: 's1', state: 'review', lastStars: 4, lastGrade: 'good',
+            lastAttemptAt: NOW - 1000, dueAt: NOW - 1000, intervalDays: 10,
+            learningStep: 0, repetitions: 2, lapses: 0, totalAttempts: 2,
+            previousIntervalDays: null, stability: null, difficulty: null,
+            lastAttemptId: 'old', bestStars: 4, lastAttemptedAt: NOW - 1000,
+            streak: 1, mastered: true,
+          },
+        },
+        days: {},
+        newByDay: {},
+        unlocks: {},
+        scheduledAttempts: [],
+        recentAttemptIds: [],
+      },
+    });
+    progress.startSession('speaking', 'topic-a', 10);
+
+    progress.record(attempt({ stars: 0 }));
+
+    expect(scheduled).toHaveBeenCalledWith(expect.objectContaining({
+      stateAtAttempt: 'review',
+      rating: 'again',
+      result: expect.objectContaining({ state: 'relearning', lapses: 1 }),
+    }));
+    expect(unlock).not.toHaveBeenCalled();
+  });
+
+  it('uses the configured SRS settings', () => {
+    const { progress, settings, scheduled } = setup();
+    settings.setInitialLearningMinutes(20);
+    progress.startSession('speaking', 'topic-a', 10);
+
+    progress.record(attempt({ stars: 0 }));
+
+    expect(scheduled).toHaveBeenCalledWith(expect.objectContaining({
+      result: expect.objectContaining({ dueAt: NOW + 20 * 60_000 }),
+    }));
+  });
+
+  it('does not unlock on a later review graduation', () => {
+    const { progress, unlock } = setup();
+    progress.startSession('speaking', 'topic-a', 10);
+    progress.record(attempt({ attemptId: 'a1' }));
+    progress.record(attempt({ attemptId: 'a2' }));
+    progress.record(attempt({ attemptId: 'a3' }));
+
+    progress.record(attempt({ attemptId: 'a4' }));
+
+    expect(unlock).toHaveBeenCalledTimes(1);
+  });
+
+  it('records day totals and the attempt log for a normal attempt', () => {
+    const { progress } = setup();
+    progress.startSession('speaking', 'topic-a', 10);
+
+    progress.record(attempt());
 
     const data = storedProgress();
-    expect(data.sentences['sentence-uuid']).toMatchObject({
-      bestStars: 5,
-      lastStars: 5,
-      streak: 1,
-      mastered: false,
+    expect(data.days[localDay(new Date(NOW))].scoredAttempts).toBe(1);
+    expect(data.days[localDay(new Date(NOW))].starsSum).toBe(4);
+    expect(data.sentences['s1']).toMatchObject({
+      state: 'learning', lastStars: 4, lastGrade: 'good', totalAttempts: 1,
     });
-    expect(data.days[localDay(new Date())].practisedMs).toBe(60_000);
-
-    const attempts = storedAttempts();
-    expect(attempts).toHaveLength(1);
-    expect(attempts[0].sentenceId).toBe('sentence-uuid');
-    expect(attempts[0].stars).toBe(5);
-    expect(attempts[0].status).toBe('scored');
-    expect(attempts[0].sessionId).toBeTruthy();
+    expect(data.scheduledAttempts).toEqual([
+      expect.objectContaining({ sentenceId: 's1', rating: 'good', extra: false, at: NOW }),
+    ]);
   });
 
-  it('reuses one session across attempts', () => {
-    const { progress } = setup();
-
-    progress.startSession('speaking', null, 10);
-    progress.record(scored);
-    progress.record({ ...scored, stars: 3 });
-
-    const attempts = storedAttempts();
-    expect(attempts).toHaveLength(2);
-    expect(attempts[0].sessionId).toBe(attempts[1].sessionId);
+  it('shares one session across attempts', () => {
+    const { progress, scheduled } = setup();
+    progress.startSession('speaking', 'topic-a', 10);
+    progress.record(attempt({ attemptId: 'a1' }));
+    progress.record(attempt({ attemptId: 'a2' }));
+    expect(scheduled).toHaveBeenCalledTimes(2);
   });
 
-  it('records a failed attempt with no stars', () => {
-    const { progress } = setup();
+  it('does not record a line outside the corpus', () => {
+    const { progress, scheduled } = setup();
+    progress.startSession('speaking', 'topic-a', 10);
 
-    progress.startSession('speaking', null, 10);
-    progress.record({ ...scored, stars: null, status: 'failed', transcript: '' });
+    progress.record(attempt({ line: 'Unknown line.', baseText: 'Unknown line.' }));
 
-    const attempts = storedAttempts();
-    expect(attempts[0].status).toBe('failed');
-    expect(attempts[0].stars).toBeNull();
-    expect(storedProgress().days[localDay(new Date())]?.scoredAttempts ?? 0).toBe(0);
+    expect(scheduled).not.toHaveBeenCalled();
   });
 
-  it('uses typing mode counts when typing', () => {
-    const { progress } = setup();
-    TestBed.inject(SettingsStore).setTypingMode(true);
+  it('does not record before a session is opened', () => {
+    const { progress, scheduled } = setup();
 
-    progress.startSession('speaking', null, 10);
-    progress.record(scored);
+    progress.record(attempt());
 
-    expect(storedAttempts()[0].mode).toBe('typing');
+    expect(scheduled).not.toHaveBeenCalled();
   });
 
-  it('records nothing for a line not in the corpus', () => {
-    const { progress } = setup(new Map());
-
-    progress.startSession('speaking', null, 10);
-    progress.record({ ...scored, line: 'Unknown line.' });
-
-    expect(localStorage.getItem(RECENT_ATTEMPTS_KEY)).toBeNull();
-    expect(localStorage.getItem(PROGRESS_KEY)).toBeNull();
-  });
-
-  it('does not write anything when a session was never opened', () => {
-    const { progress } = setup();
-
-    progress.endSession();
-
-    expect(localStorage.getItem(PROGRESS_KEY)).toBeNull();
-    expect(localStorage.getItem(RECENT_ATTEMPTS_KEY)).toBeNull();
-  });
-
-  it('starting a second activity closes the first session', () => {
-    const { progress } = setup();
-
-    progress.startSession('speaking', 'travel', 10);
-    progress.record(scored);
-    progress.startSession('dictation', 'travel', 5);
-    progress.record({ ...scored, stars: 4 });
-
-    const attempts = storedAttempts();
-    expect(attempts).toHaveLength(2);
-    expect(attempts[0].sessionId).not.toBe(attempts[1].sessionId);
-  });
-
-  it('records no practice time for a session that never played', () => {
-    const { progress } = setup();
-
-    progress.startSession('speaking', null, 10);
-    progress.endSession();
-
-    expect(localStorage.getItem(PROGRESS_KEY)).toBeNull();
-  });
-
-  it('never sends a negative practice time', () => {
-    const { progress } = setup();
-
-    progress.startSession('speaking', null, 10);
-    progress.endSession(-5000);
-
-    expect(localStorage.getItem(PROGRESS_KEY)).toBeNull();
-  });
-
-  it('refreshes sentence history after recording an attempt', () => {
-    const { progress } = setup();
-    const history = TestBed.inject(HistoryService);
+  it('refreshes sentence history after recording', () => {
+    const { progress, history } = setup();
     const refresh = vi.spyOn(history, 'refresh');
+    progress.startSession('speaking', 'topic-a', 10);
 
-    progress.startSession('speaking', null, 10);
-    progress.record(scored);
+    progress.record(attempt());
 
     expect(refresh).toHaveBeenCalledOnce();
   });
@@ -180,10 +305,10 @@ describe('ProgressService', () => {
       write: () => false,
       remove: () => false,
     } as unknown as SafeStorage;
-    const { progress } = setup(undefined, storage);
+    const { progress } = setup({}, storage);
+    progress.startSession('speaking', 'topic-a', 10);
 
-    progress.startSession('speaking', null, 10);
-    progress.record(scored);
+    progress.record(attempt());
 
     expect(TestBed.inject(BannerStore).html()).toBe(MESSAGES.storageFull);
   });

@@ -27,6 +27,7 @@ export class PracticeStore {
   private readonly queue = signal<readonly Sentence[]>([]);
 
   readonly index = signal(0);
+  readonly extraPractice = signal(false);
   readonly playing = signal(false);
   readonly spoken = signal<ReadonlySet<number>>(new Set<number>());
 

@@ -1,5 +1,6 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { type PracticeKind, type PracticeSource } from '../core/activity';
+import { AttemptCoordinator } from '../data/attempt-coordinator';
 import { ProgressService } from '../data/progress-service';
 import { ValidationService } from '../validation/validation-service';
 import { BannerStore } from './banner-store';
@@ -40,6 +41,7 @@ export class FlowStore {
   private readonly validation = inject(ValidationService);
   private readonly banner = inject(BannerStore);
   private readonly progress = inject(ProgressService);
+  private readonly coordinator = inject(AttemptCoordinator);
 
   private readonly running = signal<RunningSession | null>(null);
   private readonly finished = signal<SessionResult | null>(null);
@@ -47,6 +49,7 @@ export class FlowStore {
 
   readonly kind = computed(() => this.running()?.kind ?? null);
   readonly result = this.finished.asReadonly();
+  readonly extraPractice = this.practice.extraPractice.asReadonly();
 
   readonly screen = computed<Screen>(() => {
     if (this.finished()) { return 'summary'; }
@@ -59,7 +62,9 @@ export class FlowStore {
     source: PracticeSource,
     topicId: string | null,
     minutes: number,
+    extra = false,
   ): Promise<void> {
+    this.practice.extraPractice.set(extra);
     this.finished.set(null);
     this.topic.set(topicId);
 
@@ -119,6 +124,7 @@ export class FlowStore {
     const session = this.running();
     if (!session) { return; }
 
+    this.coordinator.flushAll();
     const tally = this.timer.finish();
     this.progress.endSession(tally.usedMs);
 
