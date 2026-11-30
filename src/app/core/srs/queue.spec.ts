@@ -68,6 +68,19 @@ describe('buildSrsQueue', () => {
     expect(result.filter((s) => s.id.startsWith('new-'))).toHaveLength(1);
   });
 
+  it('shuffles all new sentences before applying the daily cap', () => {
+    const fresh = ['new-a', 'new-b', 'new-c', 'new-d', 'new-e'].map(sentence);
+    const selected = ids(buildSrsQueue({
+      ...input,
+      sentences: fresh,
+      progress: new Map(),
+      newIntroducedToday: 3,
+    }));
+
+    expect(selected).not.toContain('new-a');
+    expect(selected).toEqual(['new-b', 'new-c']);
+  });
+
   it('does not block new sentences in a quiet scope when another topic is overloaded', () => {
     const quietTopicSentences = ['quiet-review', 'new-quiet'].map(sentence);
     const overloadedOtherTopic = new Map<string, SrsProgress>([
