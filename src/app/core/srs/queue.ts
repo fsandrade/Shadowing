@@ -46,7 +46,7 @@ export function buildSrsQueue(input: {
   const newLimit = Math.max(0, config.dailyNewLimit - newIntroducedToday);
   const allowedNew = reviews.length > config.workloadThreshold
     ? []
-    : fresh.slice(0, newLimit);
+    : shuffle(fresh.slice(0, newLimit), rng);
 
   return [...orderedReviews, ...orderedSteps, ...allowedNew];
 }

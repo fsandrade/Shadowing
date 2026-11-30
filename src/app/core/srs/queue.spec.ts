@@ -58,7 +58,7 @@ const input = {
 describe('buildSrsQueue', () => {
   it('orders overdue reviews, due steps, then new', () => {
     expect(ids(buildSrsQueue(input))).toEqual([
-      'most-overdue-review', 'due-relearning', 'due-learning', 'new-a', 'new-b',
+      'most-overdue-review', 'due-relearning', 'due-learning', 'new-b', 'new-a',
     ]);
   });
 
