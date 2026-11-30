@@ -279,7 +279,7 @@ test('clicking a sentence highlights it, even when clicking the number', async (
 
 test('the chooser shows both practice panels, and still fits on one screen',
   async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.setViewportSize({ width: 1280, height: 700 });
     installFakeAudio(page);
     await page.addInitScript(() => {
       const now = new Date();
@@ -447,6 +447,7 @@ test('help modal opens, describes features, and closes', async ({ page }) => {
 });
 
 test('the chooser fits one screen once an activity is picked', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 700 });
   installFakeAudio(page);
   await gotoApp(page, { activity: null });
   await page.locator('[data-kind-id="speaking"]').click();

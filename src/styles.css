@@ -289,7 +289,7 @@ main[appPractice] { grid-template-rows: auto auto auto 1fr; }
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
-  min-height: 150px;
+  min-height: 100px;
 }
 .chooser .decks {
   flex: 1 1 auto;
