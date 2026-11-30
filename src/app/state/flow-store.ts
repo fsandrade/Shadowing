@@ -68,11 +68,7 @@ export class FlowStore {
     this.finished.set(null);
     this.topic.set(topicId);
 
-    
-    
-    
-    
-    
+    this.coordinator.abandonAll();
     this.validation.reset();
 
     

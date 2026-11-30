@@ -43,4 +43,8 @@ export class AttemptCoordinator {
   abandon(lineIndex: number): void {
     this.pending.delete(lineIndex);
   }
+
+  abandonAll(): void {
+    this.pending.clear();
+  }
 }

@@ -374,6 +374,25 @@ describe('FlowStore attempt finality', () => {
     expect(record).toHaveBeenCalledWith(expect.objectContaining({ attemptId: 'pending' }));
   });
 
+  it('drops attempts left pending after finish when the next session starts', async () => {
+    const { flow } = setup();
+    await flow.start('speaking', 'catalog', 'a', 10);
+    const coordinator = TestBed.inject(AttemptCoordinator);
+    const progress = TestBed.inject(ProgressService);
+    const record = vi.spyOn(progress, 'record').mockImplementation(() => {});
+
+    flow.finish();
+    coordinator.recordCandidate(0, 'a1', {
+      baseText: 'a1', transcript: 'a1', stars: 4, status: 'scored',
+      attemptId: 'late', mode: 'speech', correct: null,
+    });
+
+    await flow.start('speaking', 'catalog', 'a', 10);
+    coordinator.flushAll();
+
+    expect(record).not.toHaveBeenCalled();
+  });
+
   it('does not flush attempts when no session is running', () => {
     const { flow } = setup();
     const coordinator = TestBed.inject(AttemptCoordinator);
