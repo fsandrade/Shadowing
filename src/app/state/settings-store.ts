@@ -158,18 +158,18 @@ export class SettingsStore {
   setTypingMode(on: boolean): void { this.typingMode.set(on); }
   setBlur(on: boolean): void { this.blur.set(on); }
   setRepeatUntilFive(on: boolean): void { this.repeatUntilFive.set(on); }
-  setDailyNewLimit(v: number): void { this.dailyNewLimit.set(v); }
-  setWorkloadThreshold(v: number): void { this.workloadThreshold.set(v); }
-  setInitialLearningMinutes(v: number): void { this.initialLearningMinutes.set(v); }
-  setSecondLearningIntervalDays(v: number): void { this.secondLearningIntervalDays.set(v); }
-  setRelearningMinutes(v: number): void { this.relearningMinutes.set(v); }
-  setHardStepMultiplier(v: number): void { this.hardStepMultiplier.set(v); }
-  setHardReviewMultiplier(v: number): void { this.hardReviewMultiplier.set(v); }
-  setGoodMultiplier(v: number): void { this.goodMultiplier.set(v); }
-  setEasyMultiplier(v: number): void { this.easyMultiplier.set(v); }
-  setRelearningReduction(v: number): void { this.relearningReduction.set(v); }
-  setMinIntervalDays(v: number): void { this.minIntervalDays.set(v); }
-  setMaxIntervalDays(v: number): void { this.maxIntervalDays.set(v); }
+  setDailyNewLimit(v: number): void { this.dailyNewLimit.set(storedNumber(v, DEFAULT_SRS_CONFIG.dailyNewLimit)); }
+  setWorkloadThreshold(v: number): void { this.workloadThreshold.set(storedNumber(v, DEFAULT_SRS_CONFIG.workloadThreshold)); }
+  setInitialLearningMinutes(v: number): void { this.initialLearningMinutes.set(storedNumber(v, DEFAULT_SRS_CONFIG.initialLearningMinutes)); }
+  setSecondLearningIntervalDays(v: number): void { this.secondLearningIntervalDays.set(storedNumber(v, DEFAULT_SRS_CONFIG.secondLearningIntervalDays)); }
+  setRelearningMinutes(v: number): void { this.relearningMinutes.set(storedNumber(v, DEFAULT_SRS_CONFIG.relearningMinutes)); }
+  setHardStepMultiplier(v: number): void { this.hardStepMultiplier.set(storedNumber(v, DEFAULT_SRS_CONFIG.hardStepMultiplier)); }
+  setHardReviewMultiplier(v: number): void { this.hardReviewMultiplier.set(storedNumber(v, DEFAULT_SRS_CONFIG.hardReviewMultiplier)); }
+  setGoodMultiplier(v: number): void { this.goodMultiplier.set(storedNumber(v, DEFAULT_SRS_CONFIG.goodMultiplier)); }
+  setEasyMultiplier(v: number): void { this.easyMultiplier.set(storedNumber(v, DEFAULT_SRS_CONFIG.easyMultiplier)); }
+  setRelearningReduction(v: number): void { this.relearningReduction.set(storedNumber(v, DEFAULT_SRS_CONFIG.relearningReduction)); }
+  setMinIntervalDays(v: number): void { this.minIntervalDays.set(storedNumber(v, DEFAULT_SRS_CONFIG.minIntervalDays)); }
+  setMaxIntervalDays(v: number): void { this.maxIntervalDays.set(storedNumber(v, DEFAULT_SRS_CONFIG.maxIntervalDays)); }
 
   resetSrsDefaults(): void {
     this.dailyNewLimit.set(DEFAULT_SRS_CONFIG.dailyNewLimit);

@@ -216,6 +216,22 @@ describe('SettingsStore SRS configuration', () => {
     expect(setup({ srsDailyNewLimit: 0 }).store.dailyNewLimit()).toBe(0);
   });
 
+  it('ignores invalid setter values instead of persisting them', () => {
+    const { store, write } = setup(null);
+    store.setDailyNewLimit(Number.NaN);
+    store.setGoodMultiplier(-2);
+    TestBed.tick();
+
+    expect(store.dailyNewLimit()).toBe(DEFAULT_SRS_CONFIG.dailyNewLimit);
+    expect(store.goodMultiplier()).toBe(DEFAULT_SRS_CONFIG.goodMultiplier);
+    expect(store.srsConfig()).toEqual(DEFAULT_SRS_CONFIG);
+    const [, payload] = write.mock.lastCall as [string, Record<string, unknown>];
+    expect(payload).toMatchObject({
+      srsDailyNewLimit: DEFAULT_SRS_CONFIG.dailyNewLimit,
+      srsGoodMultiplier: DEFAULT_SRS_CONFIG.goodMultiplier,
+    });
+  });
+
   it('resets every SRS setting to its default', () => {
     const { store, write } = setup(null);
     overrideAllSrs(store);
