@@ -37,7 +37,7 @@ export interface StoredSentenceProgress {
   readonly stability: number | null;
   readonly difficulty: number | null;
   readonly lastAttemptId: string | null;
-  // Legacy fields stay until Task 6 removes core/progression and the old UI.
+  // Legacy fields stay for migration and attempt history; scheduling never reads them.
   readonly bestStars: number;
   readonly lastAttemptedAt: number;
   readonly streak: number;

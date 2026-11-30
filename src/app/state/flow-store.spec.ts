@@ -165,7 +165,7 @@ describe('FlowStore starting a session', () => {
     expect(practice.lines()).not.toEqual(['a1', 'a2', 'a3']);
   });
 
-  it('keeps a mastered sentence in the next session queue, after learning sentences', async () => {
+  it('excludes a not-yet-due review from the next session queue', async () => {
     const { flow, practice, history } = setup();
 
     await flow.start('speaking', 'catalog', 'a', 10);
@@ -183,7 +183,7 @@ describe('FlowStore starting a session', () => {
     flow.finish();
     await flow.start('speaking', 'catalog', 'a', 10);
 
-    expect(practice.lines()).toEqual(['a2', 'a3', 'a1']);
+    expect(practice.lines()).toEqual(['a2', 'a3']);
   });
 
   it('switches to the learner\'s own text for My text', async () => {

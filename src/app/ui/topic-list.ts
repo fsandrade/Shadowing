@@ -15,7 +15,8 @@ export class TopicList {
   readonly pick = output<string | null>();
 
   protected countLabel(topicId: string | null): string {
-    const remaining = this.practice.remainingFor(topicId);
-    return remaining === 0 ? 'Mastered' : `${remaining} left`;
+    const counts = this.practice.countsFor(topicId);
+    const total = counts.fresh + counts.learning + counts.relearning + counts.review;
+    return total === 0 ? 'Mastered' : `${total} left`;
   }
 }

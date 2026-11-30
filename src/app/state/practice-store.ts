@@ -1,8 +1,10 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { type Sentence, sentencesIn, type Topic, topicsIn } from '../core/catalog';
-import { buildQueue } from '../core/progression';
-import { unlockedSentences } from '../core/unlock';
-import { type Rng } from '../core/shuffle';
+import { srsCounts, type SrsCounts } from '../core/srs/counts';
+import { buildSrsQueue } from '../core/srs/queue';
+import { initialUnlockedIds } from '../core/unlock';
+import { type Rng, shuffle } from '../core/shuffle';
+import { Clock } from '../platform/clock';
 import { RANDOM } from '../platform/rng';
 import { nextIndex } from '../core/timing';
 import { HistoryService } from '../data/history-service';
@@ -20,6 +22,7 @@ export class PracticeStore {
   private readonly settings = inject(SettingsStore);
   private readonly custom = inject(CustomTopicStore);
   private readonly history = inject(HistoryService);
+  private readonly clock = inject(Clock);
   private readonly random = inject(RANDOM);
 
   private readonly revealed = signal(FIRST_PAGE);
@@ -35,16 +38,8 @@ export class PracticeStore {
     this.rebuildQueue();
   }
 
-
-
-  
-  
-  
-  
   readonly customActive = computed(() => this.settings.source() === 'custom');
 
-  
-  
   readonly topics = computed<readonly Topic[]>(() => topicsIn(this.catalog));
 
   readonly topicId = computed(() => this.settings.topicId());
@@ -53,42 +48,10 @@ export class PracticeStore {
     return sentencesIn(this.catalog, this.settings.topicId());
   });
 
-  private readonly masteredIds = computed<ReadonlySet<string>>(() => new Set(
-    [...this.history.progress()]
-      .filter(([, progress]) => progress.mastered)
-      .map(([id]) => id),
-  ));
+  readonly hasScheduled = computed(() => this.scheduledQueue(() => 1).length > 0);
 
-  private readonly pool = computed(() => unlockedSentences(
-    this.catalog.sentences,
-    this.masteredIds(),
-  ));
-
-  private readonly available = computed(() => unlockedSentences(
-    this.sentences(),
-    this.masteredIds(),
-  ));
-
-  readonly remaining = computed<{
-    readonly all: number;
-    readonly byTopic: ReadonlyMap<string, number>;
-  }>(() => {
-    const progress = this.history.progress();
-    const byTopic = new Map<string, number>();
-    let all = 0;
-
-    for (const sentence of this.pool()) {
-      if (progress.get(sentence.id)?.mastered) { continue; }
-      all++;
-      byTopic.set(sentence.topicId, (byTopic.get(sentence.topicId) ?? 0) + 1);
-    }
-
-    return { all, byTopic };
-  });
-
-  remainingFor(topicId: string | null): number {
-    const remaining = this.remaining();
-    return topicId === null ? remaining.all : remaining.byTopic.get(topicId) ?? 0;
+  countsFor(topicId: string | null): SrsCounts {
+    return srsCounts(this.availableFor(topicId), this.history.srsProgress());
   }
 
   readonly lines = computed<readonly string[]>(() => {
@@ -104,8 +67,6 @@ export class PracticeStore {
 
   readonly hasLines = computed(() => this.lines().length > 0);
 
-  
-  
   selectTopic(id: string | null): void {
     this.settings.setTopicId(id);
     this.settings.setSource('catalog');
@@ -154,17 +115,51 @@ export class PracticeStore {
     this.playing.set(on);
   }
 
+  private availableFor(topicId: string | null): readonly Sentence[] {
+    const scoped = sentencesIn(this.catalog, topicId);
+    const unlocks = this.history.unlocks();
+    const config = this.settings.srsConfig();
+    const groups = new Map<string, Sentence[]>();
+    for (const sentence of scoped) {
+      const group = groups.get(sentence.topicId) ?? [];
+      group.push(sentence);
+      groups.set(sentence.topicId, group);
+    }
+
+    const byId = new Map(scoped.map((sentence) => [sentence.id, sentence]));
+    const available: Sentence[] = [];
+    for (const [id, group] of groups) {
+      const ids = unlocks.get(id)?.unlockedSentenceIds
+        ?? initialUnlockedIds(group, config.initialUnlockedCount);
+      for (const sentenceId of ids) {
+        const sentence = byId.get(sentenceId);
+        if (sentence) { available.push(sentence); }
+      }
+    }
+    return available;
+  }
+
   private revealThrough(i: number): void {
     const needed = Math.min(i + 1 + LOOKAHEAD, this.lines().length);
     if (needed > this.revealed()) { this.revealed.set(needed); }
   }
 
+  private scheduledQueue(rng: Rng): readonly Sentence[] {
+    return buildSrsQueue({
+      sentences: this.availableFor(this.settings.topicId()),
+      progress: this.history.srsProgress(),
+      now: this.clock.now(),
+      config: this.settings.srsConfig(),
+      rng,
+      newIntroducedToday: this.history.newToday(),
+    });
+  }
+
   private rebuildQueue(): void {
-    this.queue.set(buildQueue(
-      this.available(),
-      this.history.progress(),
-      this.rng() ?? this.random,
-    ));
+    const rng = this.rng() ?? this.random;
+    this.queue.set(this.extraPractice()
+      ? shuffle(this.availableFor(this.settings.topicId()), rng)
+      : this.scheduledQueue(rng));
   }
 
   private resetProgress(): void {

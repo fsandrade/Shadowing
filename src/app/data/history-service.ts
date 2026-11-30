@@ -1,6 +1,5 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { localDay, streaks } from '../core/days';
-import type { SentenceProgress } from '../core/progression';
 import type { SrsProgress, SrsStats, TopicUnlockProgress } from '../core/srs/types';
 import {
   type StoredDay, type StoredSentenceProgress, ProgressStorage,
@@ -46,16 +45,6 @@ function dayTotals(day: StoredDay): DayTotals {
   };
 }
 
-function legacySentence(record: StoredSentenceProgress): SentenceProgress {
-  return {
-    bestStars: record.bestStars,
-    lastStars: record.lastStars ?? 0,
-    lastAttemptedAt: record.lastAttemptedAt,
-    streak: record.streak,
-    mastered: record.mastered ?? false,
-  };
-}
-
 function srsSentence(record: StoredSentenceProgress): SrsProgress {
   return {
     sentenceId: record.sentenceId,
@@ -80,7 +69,6 @@ function srsSentence(record: StoredSentenceProgress): SrsProgress {
 export class HistoryService {
   private readonly storage = inject(ProgressStorage);
 
-  readonly progress = signal<ReadonlyMap<string, SentenceProgress>>(new Map());
   readonly srsProgress = signal<ReadonlyMap<string, SrsProgress>>(new Map());
   readonly unlocks = signal<ReadonlyMap<string, TopicUnlockProgress>>(new Map());
   readonly newToday = signal(0);
@@ -92,7 +80,6 @@ export class HistoryService {
   refresh(): void {
     const data = this.storage.read();
     const sentences = Object.entries(data.sentences);
-    this.progress.set(new Map(sentences.map(([id, record]) => [id, legacySentence(record)])));
     this.srsProgress.set(new Map(sentences.map(([id, record]) => [id, srsSentence(record)])));
     this.unlocks.set(new Map(Object.entries(data.unlocks)));
     this.newToday.set(data.newByDay[localDay(new Date())]?.length ?? 0);

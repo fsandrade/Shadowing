@@ -124,19 +124,19 @@ describe('TopicList', () => {
     expect(label('[data-deck-id="c"]')).toBe('2 left');
   });
 
-  it('shows Mastered when every sentence in a topic has five stars', () => {
+  it('counts mastered sentences as reviews still in the pool', () => {
     master('s-a1', 's-a2', 's-a3');
     const { root } = render();
 
     expect(root.querySelector('[data-deck-id="a"] .deck-count')?.textContent?.trim())
-      .toBe('Mastered');
-    expect(root.querySelector('#allTopics .deck-count')?.textContent?.trim()).toBe('3 left');
+      .toBe('3 left');
+    expect(root.querySelector('#allTopics .deck-count')?.textContent?.trim()).toBe('6 left');
   });
 
-  it('marks All topics mastered once everything is done', () => {
+  it('counts a fully reviewed corpus as six still in the pool', () => {
     master('s-a1', 's-a2', 's-a3', 's-b1', 's-c1', 's-c2');
     const { root } = render();
 
-    expect(root.querySelector('#allTopics .deck-count')?.textContent?.trim()).toBe('Mastered');
+    expect(root.querySelector('#allTopics .deck-count')?.textContent?.trim()).toBe('6 left');
   });
 });

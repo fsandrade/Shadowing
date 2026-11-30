@@ -53,19 +53,14 @@ export class ActivityChooser {
   protected readonly minutes = signal(10);
 
   private readonly custom = inject(CustomTopicStore);
-  private readonly practice = inject(PracticeStore);
+  protected readonly practice = inject(PracticeStore);
 
   protected readonly chooserVisible = computed(() => this.kind() !== null);
-
-  protected readonly mastered = computed(() => {
-    if (this.source() !== 'catalog' || !this.topicPicked()) { return false; }
-    return this.practice.remainingFor(this.topicId()) === 0;
-  });
 
   protected readonly sourceReady = computed(() => {
     switch (this.source()) {
       case 'custom': return this.custom.hasText();
-      default: return this.topicPicked() && !this.mastered();
+      default: return this.topicPicked() && this.practice.hasScheduled();
     }
   });
 
@@ -104,6 +99,7 @@ export class ActivityChooser {
   protected pickTopic(id: string | null): void {
     this.topicId.set(id);
     this.topicPicked.set(true);
+    this.practice.selectTopic(id);
   }
 
   protected pickDuration(min: number): void {
@@ -114,7 +110,15 @@ export class ActivityChooser {
     return window.matchMedia?.('(max-width: 640px)').matches ?? false;
   }
 
-  protected async begin(): Promise<void> {
+  protected begin(): Promise<void> {
+    return this.launch(false);
+  }
+
+  protected startExtra(): void {
+    void this.launch(true);
+  }
+
+  private async launch(extra: boolean): Promise<void> {
     if (this.starting) { return; }
     const kind = this.kind();
     if (!kind) { return; }
@@ -126,6 +130,7 @@ export class ActivityChooser {
         this.source(),
         this.source() === 'catalog' ? this.topicId() : null,
         this.minutes(),
+        extra,
       );
     } finally {
       this.starting = false;
