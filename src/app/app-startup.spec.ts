@@ -84,6 +84,32 @@ describe('AppStartup', () => {
 
     expect(ended).not.toHaveBeenCalled();
   });
+
+  it('flushes a pending attempt before ending the session on pagehide', () => {
+    const { progress } = setup();
+    const coordinator = TestBed.inject(AttemptCoordinator);
+    progress.startSession('speaking', 'a', 5);
+    const record = vi.spyOn(progress, 'record');
+    const ended = vi.spyOn(progress, 'endSession');
+    const candidate = {
+      baseText: 'a1',
+      transcript: 'a1',
+      stars: 4,
+      status: 'scored' as const,
+      attemptId: 'pending-1',
+      mode: 'speech' as const,
+      correct: null,
+    };
+
+    coordinator.recordCandidate(0, 'a1', candidate);
+
+    window.dispatchEvent(new Event('pagehide'));
+
+    expect(record).toHaveBeenCalledTimes(1);
+    expect(record).toHaveBeenCalledWith({ ...candidate, line: 'a1', extra: false });
+    expect(record.mock.invocationCallOrder[0]).toBeLessThan(ended.mock.invocationCallOrder[0]);
+    expect(ended).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('AppStartup repeat policy', () => {

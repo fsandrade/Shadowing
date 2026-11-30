@@ -110,9 +110,7 @@ export class AppStartup {
   private releaseMicOnUnload(): void {
     const release = () => {
       this.mic.release();
-
-      
-      
+      this.coordinator.flushAll();
       this.progress.endSession(this.timer.consumedMs());
     };
     addEventListener('pagehide', release);
