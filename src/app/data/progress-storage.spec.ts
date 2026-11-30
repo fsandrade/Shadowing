@@ -204,14 +204,59 @@ describe('v4 migration', () => {
   });
 
   it('retries migration after a failed write without resetting fields', () => {
-    const { store, storage } = setup({ [PROGRESS_KEY]: legacyV3() }, PROGRESS_KEY);
+    const v3 = legacyV3();
+    const { store, storage } = setup({ [PROGRESS_KEY]: v3 }, PROGRESS_KEY);
 
     const first = store.read();
+    expect(storage.map.get(PROGRESS_KEY)).toBe(v3);
     storage.failKey = undefined;
     const second = store.read();
 
     expect(second).toEqual(first);
     expect(second.sentences['unmastered'].state).toBe('learning');
+  });
+
+  it('keys days by local midnight rather than UTC midnight', () => {
+    const { store } = setup();
+    const late = new Date(2026, 10, 29, 23, 59).getTime();
+    const early = new Date(2026, 10, 30, 0, 1).getTime();
+
+    store.addPractice(late, 60_000);
+    store.addPractice(early, 30_000);
+
+    expect(store.read().days).toEqual({
+      [localDay(new Date(late))]: {
+        practisedMs: 60_000, scoredAttempts: 0, starsSum: 0, sentenceIds: [],
+      },
+      [localDay(new Date(early))]: {
+        practisedMs: 30_000, scoredAttempts: 0, starsSum: 0, sentenceIds: [],
+      },
+    });
+  });
+
+  it('falls back to safe defaults for partial v3 records and ignores invalid times', () => {
+    const { store } = setup({ [PROGRESS_KEY]: {
+      version: 3,
+      sentences: { partial: { bestStars: 4, lastAttemptedAt: 'not-a-date' } },
+      days: {
+        '2026-11-30': {
+          practisedMs: 'oops', scoredAttempts: null, starsSum: NaN, sentenceIds: ['ok', 7],
+        },
+      },
+    } });
+
+    expect(store.read().sentences['partial']).toMatchObject({
+      state: 'learning',
+      lastAttemptAt: null,
+      lastAttemptedAt: 0,
+      bestStars: 4,
+      streak: 0,
+      mastered: false,
+      dueAt: NOW + 10 * 60_000,
+    });
+    expect(store.read().days['2026-11-30']).toEqual({
+      practisedMs: 0, scoredAttempts: 0, starsSum: 0, sentenceIds: ['ok'],
+    });
   });
 });
 

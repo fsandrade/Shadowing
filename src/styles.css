@@ -897,7 +897,8 @@ main[appDictation] .transport #clock {
     padding: 12px 12px;
     min-height: 44px;
   }
-  .deck-counts { gap: 6px; font-size: 11px; }
+  .decks button .deck-name, .deck-counts { max-width: 100%; }
+  .deck-counts { flex-wrap: wrap; gap: 2px 6px; font-size: 11px; }
   .decks button[aria-pressed="true"] { border-color: var(--accent); }
 
   .chooser-section:has(.decks) { flex: 0 0 auto; }

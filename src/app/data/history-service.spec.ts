@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { localDay } from '../core/days';
 import { HistoryService } from './history-service';
 import { PROGRESS_KEY } from './progress-storage';
@@ -11,6 +11,8 @@ function storageKeys() {
 beforeEach(() => {
   for (const key of storageKeys()) { localStorage.removeItem(key); }
 });
+
+afterEach(() => vi.restoreAllMocks());
 
 describe('HistoryService', () => {
   it('returns null with no stored progress', () => {
@@ -161,6 +163,70 @@ describe('HistoryService SRS progress', () => {
       mature: 0,
       learningWorkload: 0,
       lapses: 0,
+    });
+  });
+
+  it('uses local days for today totals across midnight', () => {
+    const today = new Date();
+    const day = (date: Date) => ({
+      id: `a-${date.getTime()}`,
+      sessionId: 's',
+      sentenceId: 's1',
+      mode: 'speech',
+      status: 'scored',
+      stars: 4,
+      transcript: '',
+      targetWordCount: 1,
+      matchedWordCount: 1,
+      similarity: 1,
+      attemptedAt: date.toISOString(),
+    });
+    localStorage.setItem('shadowing.attempts', JSON.stringify([
+      day(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1, 23, 59)),
+      day(new Date(today.getFullYear(), today.getMonth(), today.getDate(), 0, 1)),
+    ]));
+
+    const totals = TestBed.inject(HistoryService).totals()!;
+    expect(totals.today.sentencesPractised).toBe(1);
+    expect(totals.today.practisedMs).toBe(0);
+  });
+
+  it('compares dueAt as absolute milliseconds, not local-day labels', () => {
+    const now = Date.parse('2026-11-30T12:00:00.000Z');
+    localStorage.setItem(PROGRESS_KEY, JSON.stringify({
+      version: 4,
+      sentences: {
+        due: srsSentence({ sentenceId: 'due', state: 'learning', dueAt: now - 1 }),
+        future: srsSentence({ sentenceId: 'future', state: 'learning', dueAt: now + 1 }),
+      },
+      days: {},
+      newByDay: {},
+      unlocks: {},
+      scheduledAttempts: [],
+      recentAttemptIds: [],
+    }));
+    vi.spyOn(Date, 'now').mockReturnValue(now);
+
+    expect(TestBed.inject(HistoryService).srsStats().learningWorkload).toBe(1);
+  });
+
+  it('migrates partial v3 records with safe defaults and ignores invalid times', () => {
+    localStorage.setItem(PROGRESS_KEY, JSON.stringify({
+      version: 3,
+      sentences: { partial: { bestStars: 4, lastAttemptedAt: 'not-a-date' } },
+      days: { [localDay(new Date())]: { practisedMs: 0, sentenceIds: ['partial'] } },
+    }));
+
+    const history = TestBed.inject(HistoryService);
+    expect(history.srsProgress().get('partial')).toMatchObject({
+      state: 'learning',
+      lastAttemptAt: null,
+      intervalDays: 0,
+    });
+    expect(history.totals()).toMatchObject({
+      daysStudied: 0,
+      sentencesPractised: 0,
+      averageStars: null,
     });
   });
 });

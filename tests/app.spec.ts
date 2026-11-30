@@ -3,8 +3,10 @@ import {
 } from './helpers/fixtures';
 import { installFakeAudio } from './helpers/fake-audio';
 import { DECK_SENTENCE_IDS } from '../src/app/data/corpus-meta';
+import { localDay } from '../src/app/core/days';
 
 const TOPIC_COUNT = 25;
+const DAY_MS = 86_400_000;
 
 async function installFakeSpeech(page: Page): Promise<void> {
   await page.addInitScript(() => {
@@ -60,8 +62,69 @@ async function closeSettings(page: Page): Promise<void> {
   await expect(page.locator('.scrim')).toHaveCount(0);
 }
 
+/** Seeds storage before boot without overwriting what the app later saves. */
+async function seedOnce(page: Page, key: string, value: unknown): Promise<void> {
+  await page.addInitScript(({ k, v }) => {
+    if (localStorage.getItem(k) === null) { localStorage.setItem(k, JSON.stringify(v)); }
+  }, { k: key, v: value });
+}
+
+async function seedSrsSettings(page: Page, srs: Record<string, number>): Promise<void> {
+  await seedOnce(page, 'shadowing.settings', srs);
+}
+
+function v4Sentence(overrides: Record<string, unknown> = {}) {
+  return {
+    sentenceId: 's1',
+    state: 'new',
+    lastStars: null,
+    lastGrade: null,
+    lastAttemptAt: null,
+    dueAt: Date.now(),
+    intervalDays: 0,
+    learningStep: 0,
+    repetitions: 0,
+    lapses: 0,
+    totalAttempts: 0,
+    previousIntervalDays: null,
+    stability: null,
+    difficulty: null,
+    lastAttemptId: null,
+    bestStars: 0,
+    lastAttemptedAt: 0,
+    streak: 0,
+    mastered: false,
+    ...overrides,
+  };
+}
+
+function v4Progress(
+  sentences: Record<string, unknown>,
+  unlockIds: readonly string[] = [],
+  overrides: Record<string, unknown> = {},
+) {
+  const topicId = unlockIds.length ? 'nuance-debate' : null;
+  return {
+    version: 4,
+    sentences,
+    days: {},
+    newByDay: {},
+    unlocks: topicId ? {
+      [topicId]: { topicId, unlockedSentenceIds: unlockIds, lastUnlockedAt: null },
+    } : {},
+    scheduledAttempts: [],
+    recentAttemptIds: [],
+    ...overrides,
+  };
+}
+
+async function readProgress(page: Page): Promise<any> {
+  return page.evaluate(() => JSON.parse(localStorage.getItem('shadowing.progress') ?? 'null'));
+}
+
 test('loads the corpus with numbered lines', async ({ page }) => {
   installFakeAudio(page);
+  await seedSrsSettings(page, { srsDailyNewLimit: 60 });
   await gotoApp(page);
 
   await expect(page).toHaveTitle('Shadowing');
@@ -145,6 +208,7 @@ test('My text swaps the topic list for the custom editor', async ({ page }) => {
 
 test('renders a first page of lines and appends more as you scroll', async ({ page }) => {
   installFakeAudio(page);
+  await seedSrsSettings(page, { srsDailyNewLimit: 120 });
   await gotoApp(page);
 
   const rendered = () => page.locator('.lines p').count();
@@ -197,6 +261,7 @@ test('a banner can be dismissed with its close button', async ({ page }) => {
 
 test('starting on one topic narrows the list and renumbers from one', async ({ page }) => {
   installFakeAudio(page);
+  await seedSrsSettings(page, { srsDailyNewLimit: 60 });
   await gotoApp(page, { topic: 'restaurants' });
 
   await expect(page.locator('.lines p')).toHaveCount(20);
@@ -512,21 +577,28 @@ test('no level picker or level chip on first load', async ({ page }) => {
   await expect(page.locator('#level-picker')).toHaveCount(0);
   await expect(page.locator('.level-chip')).toHaveCount(0);
   await expect(page.locator('#decks [data-deck-id]')).toHaveCount(TOPIC_COUNT);
-  await expect(page.locator('#decks .deck-count')).toHaveCount(TOPIC_COUNT + 1);
+  await expect(page.locator('#decks .deck-count')).toHaveCount(4 * (TOPIC_COUNT + 1));
 });
 
-test('a failed sentence stays and mastering one unlocks another', async ({ page }) => {
+test('a failed sentence stays and graduating one unlocks another', async ({ page }) => {
   installFakeAudio(page);
   await installFakeSpeech(page);
+  // Zero-minute steps keep a sentence due across sessions so it can be rated
+  // again; graduation still lands a day away and leaves the queue.
+  await seedSrsSettings(page, {
+    srsDailyNewLimit: 60,
+    srsInitialLearningMinutes: 0,
+    srsSecondLearningIntervalDays: 0,
+  });
   await gotoApp(page, { activity: 'speaking', topic: 'nuance-debate' });
 
-  const waitForAttempt = (mode: 'belowFive' | 'five', count = 1) => page.waitForFunction(({ m, n }) => {
-    const attempts = JSON.parse(localStorage.getItem('shadowing.attempts') ?? '[]') as Array<Record<string, unknown>>;
-    const matches = attempts.filter((a) => m === 'five'
-      ? a['stars'] === 5
-      : a['stars'] === 0 || a['status'] === 'failed');
-    return matches.length >= n;
-  }, { m: mode, n: count });
+  const waitForAttempt = (rating: 'again' | 'good', count: number) => page.waitForFunction(
+    ({ r, n }) => {
+      const progress = JSON.parse(localStorage.getItem('shadowing.progress') ?? '{}');
+      return (progress.scheduledAttempts ?? []).filter((a: any) => a.rating === r).length >= n;
+    },
+    { r: rating, n: count },
+  );
 
   const finishSession = async () => {
     await page.locator('#finish').click();
@@ -534,64 +606,79 @@ test('a failed sentence stays and mastering one unlocks another', async ({ page 
     await page.locator('#backToChooser').click();
   };
 
-  // 1. A below-five attempt counts as zero and must not remove the sentence.
-  const failedText = await page.locator('.lines p.current .text').innerText();
+  const playLine = async (text: string) => {
+    await page.locator('.lines p').filter({ hasText: text }).first().click();
+    // Four stars maps to 'good'; an exact transcript would be rated 'easy'.
+    await page.evaluate((t) => {
+      (window as any).__fakeTranscript = t.trim().split(/\s+/).slice(0, -1).join(' ');
+    }, text);
+    await page.locator('#play').click();
+  };
+
+  // 1. An "again" rating reschedules the sentence for now; it stays in play.
+  const initialTexts = await page.locator('.lines p .text').allInnerTexts();
+  expect(initialTexts).toHaveLength(20);
+  const failedText = initialTexts[0]!;
   await page.evaluate(() => { (window as any).__fakeTranscript = 'completely wrong words'; });
   await page.locator('#play').click();
-  await waitForAttempt('belowFive');
+  await waitForAttempt('again', 1);
   await finishSession();
 
   await startActivity(page, 'speaking', { topic: 'nuance-debate' });
   let texts = await page.locator('.lines p .text').allInnerTexts();
-  expect(texts).toHaveLength(20);
   expect(texts).toContain(failedText);
 
-  // 2. Three five-star ratings master a sentence, keep it, and unlock one more.
-  const masteredText = texts[1];
+  // 2. Three Good ratings graduate a sentence to Review and unlock one more.
+  const graduatingText = texts.find((t) => t !== failedText)!;
   for (let i = 1; i <= 3; i++) {
     if (i > 1) { await startActivity(page, 'speaking', { topic: 'nuance-debate' }); }
-    await page.locator('.lines p').nth(1).click();
-    await page.evaluate((t) => { (window as any).__fakeTranscript = t; }, masteredText);
-    await page.locator('#play').click();
-    await waitForAttempt('five', i);
+    await playLine(graduatingText);
+    await waitForAttempt('good', i);
     await finishSession();
   }
 
   await startActivity(page, 'speaking', { topic: 'nuance-debate' });
   texts = await page.locator('.lines p .text').allInnerTexts();
-  expect(texts).toHaveLength(21);
-  expect(texts).toContain(masteredText);
+  expect(texts).not.toContain(graduatingText);
   expect(texts).toContain(failedText);
+  expect(texts.filter((t) => !initialTexts.includes(t))).toHaveLength(1);
 });
 
-test('a mastered topic disables Start and shows Mastered', async ({ page }) => {
-  installFakeAudio(page);
-  await gotoApp(page, { activity: 'speaking', topic: 'nuance-debate' });
-  await expect(page.locator('.lines p')).toHaveCount(20);
+test('a fully reviewed topic has no scheduled work but keeps four counts and extra practice',
+  async ({ page }) => {
+    installFakeAudio(page);
+    await seedSrsSettings(page, { srsDailyNewLimit: 60 });
+    await gotoApp(page, { activity: 'speaking', topic: 'nuance-debate' });
+    await expect(page.locator('.lines p')).toHaveCount(20);
 
-  const now = Date.now();
-  const attempts = DECK_SENTENCE_IDS['nuance-debate'].flatMap((id, i) => [0, 1, 2].map((n) => ({
-    sentenceId: id,
-    status: 'scored' as const,
-    stars: 5,
-    attemptedAt: new Date(now + i * 3 + n).toISOString(),
-  })));
-  await page.evaluate((a) => { localStorage.setItem('shadowing.attempts', JSON.stringify(a)); }, attempts);
-  await page.reload();
+    const now = Date.now();
+    const attempts = DECK_SENTENCE_IDS['nuance-debate'].flatMap((id, i) => [0, 1, 2].map((n) => ({
+      sentenceId: id,
+      status: 'scored' as const,
+      stars: 5,
+      attemptedAt: new Date(now + i * 3 + n).toISOString(),
+    })));
+    await page.evaluate((a) => { localStorage.setItem('shadowing.attempts', JSON.stringify(a)); }, attempts);
+    await page.reload();
 
-  await page.locator('[data-kind-id="speaking"]').click();
-  await page.locator('#srcCatalog').click();
-  await page.locator('[data-deck-id="nuance-debate"]').click();
-  await page.locator('.durations [data-min="15"]').click();
+    await page.locator('[data-kind-id="speaking"]').click();
+    await page.locator('#srcCatalog').click();
+    await page.locator('[data-deck-id="nuance-debate"]').click();
+    await page.locator('.durations [data-min="15"]').click();
 
-  await expect(page.locator('#startActivity')).toBeDisabled();
-  await expect(page.locator('#startActivity')).toHaveAttribute('title', /Every sentence in this topic is mastered/);
-  await expect(page.locator('[data-deck-id="nuance-debate"] .deck-count')).toHaveText('Mastered');
+    await expect(page.locator('.empty-schedule')).toContainText('Nothing scheduled right now');
+    await expect(page.locator('#startActivity')).toBeDisabled();
+    await expect(page.locator('#extraPractice')).toBeEnabled();
+    const tile = page.locator('[data-deck-id="nuance-debate"]');
+    await expect(tile.locator('.deck-count').first()).toHaveText('N 0');
+    await expect(tile.locator('.deck-count').nth(1)).toHaveText('L 0');
+    await expect(tile.locator('.deck-count').nth(2)).toHaveText('RL 0');
+    await expect(tile.locator('.deck-count').nth(3)).toHaveText(/^R \d+$/);
 
-  // We are still on the chooser: no empty session, timer, or mic prompt was started.
-  await expect(page.locator('#activities')).toBeVisible();
-  await expect(page.locator('#clock')).toHaveCount(0);
-});
+    // We are still on the chooser: no empty session, timer, or mic prompt was started.
+    await expect(page.locator('#activities')).toBeVisible();
+    await expect(page.locator('#clock')).toHaveCount(0);
+  });
 
 test('blur hides unspoken lines and persists across reload', async ({ page }) => {
   installFakeAudio(page);
@@ -655,4 +742,178 @@ test('repeat keeps a below-five line in play and persists', async ({ page }) => 
   await page.reload();
   await startActivity(page, 'speaking', { topic: 'nuance-debate' });
   await expect(page.locator('#repeat')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('a review-only topic starts without any New sentences', async ({ page }) => {
+  installFakeAudio(page);
+  const ids = DECK_SENTENCE_IDS['nuance-debate']!.slice(0, 2);
+  const now = Date.now();
+  await seedOnce(page, 'shadowing.progress', v4Progress(
+    Object.fromEntries(ids.map((id) => [id, v4Sentence({
+      sentenceId: id, state: 'review', dueAt: now - 1, intervalDays: 1, repetitions: 1,
+    })])),
+    ids,
+  ));
+
+  await gotoApp(page, { activity: null });
+  await page.locator('[data-kind-id="speaking"]').click();
+  await page.locator('[data-deck-id="nuance-debate"]').click();
+
+  const tile = page.locator('[data-deck-id="nuance-debate"]');
+  await expect(tile.locator('.deck-count').first()).toHaveText('N 0');
+  await expect(tile.locator('.deck-count').nth(3)).toHaveText('R 2');
+  await expect(page.locator('.empty-schedule')).toHaveCount(0);
+  await expect(page.locator('#startActivity')).toBeEnabled();
+
+  await page.locator('#startActivity').click();
+  await expect(page.locator('.lines p')).toHaveCount(2);
+});
+
+test('an empty scope explains itself and extra practice leaves the schedule alone',
+  async ({ page }) => {
+    installFakeAudio(page);
+    await installFakeSpeech(page);
+    const ids = DECK_SENTENCE_IDS['nuance-debate']!.slice(0, 2);
+    const now = Date.now();
+    await seedOnce(page, 'shadowing.progress', v4Progress(
+      Object.fromEntries(ids.map((id) => [id, v4Sentence({
+        sentenceId: id, state: 'review', dueAt: now + DAY_MS, intervalDays: 1,
+      })])),
+      ids,
+    ));
+
+    await gotoApp(page, { activity: null });
+    await page.locator('[data-kind-id="speaking"]').click();
+    await page.locator('[data-deck-id="nuance-debate"]').click();
+
+    await expect(page.locator('.empty-schedule'))
+      .toHaveText('Nothing scheduled right now. Reviews will appear as they become due.');
+    await expect(page.locator('#startActivity')).toBeDisabled();
+    await expect(page.locator('#extraPractice')).toBeEnabled();
+
+    const before = await readProgress(page);
+    await page.locator('#extraPractice').click();
+    await expect(page.locator('.lines p')).toHaveCount(2);
+    const firstLine = await page.locator('.lines p.current .text').innerText();
+    // Four stars keeps the rating 'good' while still scoring the attempt.
+    await page.evaluate((t) => {
+      (window as any).__fakeTranscript = t.trim().split(/\s+/).slice(0, -1).join(' ');
+    }, firstLine);
+    await page.locator('#play').click();
+    await page.waitForFunction(() => {
+      const p = JSON.parse(localStorage.getItem('shadowing.progress') ?? '{}');
+      return (p.scheduledAttempts ?? []).length === 1;
+    });
+
+    const after = await readProgress(page);
+    expect(after.sentences).toEqual(before.sentences);
+    expect(after.newByDay).toEqual(before.newByDay);
+    expect(after.scheduledAttempts[0]).toMatchObject({ extra: true, rating: 'good' });
+  });
+
+test('every topic tile shows New, Learning, Relearning and Review counts', async ({ page }) => {
+  installFakeAudio(page);
+  const ids = DECK_SENTENCE_IDS['nuance-debate']!.slice(0, 4);
+  const now = Date.now();
+  await seedOnce(page, 'shadowing.progress', v4Progress({
+    [ids[1]!]: v4Sentence({ sentenceId: ids[1], state: 'learning', dueAt: now - 1 }),
+    [ids[2]!]: v4Sentence({ sentenceId: ids[2], state: 'relearning', dueAt: now - 1 }),
+    [ids[3]!]: v4Sentence({ sentenceId: ids[3], state: 'review', dueAt: now - 1 }),
+  }, ids));
+
+  await gotoApp(page, { activity: null });
+  await page.locator('[data-kind-id="speaking"]').click();
+
+  const tile = page.locator('[data-deck-id="nuance-debate"]');
+  await expect(tile.locator('.deck-count')).toHaveText(['N 1', 'L 1', 'RL 1', 'R 1']);
+  await expect(tile).toHaveAttribute(
+    'aria-label', 'Topic: 1 new, 1 learning, 1 relearning, 1 review',
+  );
+});
+
+test('SRS settings overrides survive a reload', async ({ page }) => {
+  installFakeAudio(page);
+  await gotoApp(page, { activity: null });
+
+  await openSettings(page);
+  await page.locator('#srsDailyNewLimit').fill('3');
+  await page.locator('#srsGoodMultiplier').fill('2.5');
+
+  await page.reload();
+  await page.locator('#activities').waitFor();
+  await openSettings(page);
+  await expect(page.locator('#srsDailyNewLimit')).toHaveValue('3');
+  await expect(page.locator('#srsGoodMultiplier')).toHaveValue('2.5');
+  const saved = await page.evaluate(
+    () => JSON.parse(localStorage.getItem('shadowing.settings') ?? '{}'),
+  );
+  expect(saved).toMatchObject({ srsDailyNewLimit: 3, srsGoodMultiplier: 2.5 });
+});
+
+test('five Speaking retries produce one scheduling change', async ({ page }) => {
+  installFakeAudio(page);
+  await installFakeSpeech(page);
+  await gotoApp(page, { activity: 'speaking', topic: 'nuance-debate' });
+
+  await expect(page.locator('#repeat')).toBeEnabled();
+  await page.locator('#repeat').click();
+  await expect(page.locator('#repeat')).toHaveAttribute('aria-pressed', 'true');
+
+  const texts = await page.locator('.lines p .text').allInnerTexts();
+  const lineText = texts.find((t) => t.trim().split(/\s+/).length >= 3)!;
+  expect(lineText).toBeDefined();
+  await page.locator('.lines p').filter({ hasText: lineText }).first().click();
+  // A four-star transcript keeps the retry policy asking for one more try.
+  await page.evaluate((t) => {
+    (window as any).__fakeTranscript = t.trim().split(/\s+/).slice(0, -1).join(' ');
+  }, lineText);
+  await page.locator('#play').click();
+
+  await page.waitForFunction((t) => {
+    const spoken = ((window as any).__spokenText ?? []) as string[];
+    const progress = JSON.parse(localStorage.getItem('shadowing.progress') ?? '{}');
+    return spoken.filter((s) => s === t).length >= 6
+      && (progress.scheduledAttempts ?? []).length === 1;
+  }, lineText, { timeout: 25_000 });
+
+  const progress = await readProgress(page);
+  expect(Object.keys(progress.sentences)).toHaveLength(1);
+  expect(progress.scheduledAttempts).toHaveLength(1);
+  expect(progress.scheduledAttempts[0]).toMatchObject({
+    rating: 'good', stateAtAttempt: 'new', extra: false,
+  });
+  expect(progress.newByDay[localDay(new Date())]).toHaveLength(1);
+});
+
+test('a seeded v3 record migrates on first load and stays idempotent', async ({ page }) => {
+  installFakeAudio(page);
+  const day = localDay(new Date(2026, 10, 29, 9));
+  const at = new Date(2026, 10, 29, 9).toISOString();
+  await seedOnce(page, 'shadowing.progress', {
+    version: 3,
+    sentences: {
+      'old-mastered': {
+        bestStars: 5, lastStars: 5, lastAttemptedAt: at, streak: 1, mastered: true,
+      },
+      'old-new': { bestStars: 0, lastStars: 0, lastAttemptedAt: 0, streak: 0, mastered: false },
+      'bad-time': { bestStars: 4, lastStars: 4, lastAttemptedAt: 'not-a-date' },
+    },
+    days: {
+      [day]: { practisedMs: 60_000, scoredAttempts: 2, starsSum: 8, sentenceIds: ['old-mastered'] },
+    },
+  });
+
+  await gotoApp(page, { activity: null });
+  const first = await readProgress(page);
+  expect(first.version).toBe(4);
+  expect(first.sentences['old-mastered']).toMatchObject({
+    state: 'review', intervalDays: 1, lastAttemptAt: Date.parse(at),
+  });
+  expect(first.sentences['old-new']).toMatchObject({ state: 'learning', lastAttemptAt: null });
+  expect(first.sentences['bad-time'].lastAttemptAt).toBeNull();
+  expect(first.days[day].practisedMs).toBe(60_000);
+
+  await page.reload();
+  await page.locator('#activities').waitFor();
+  expect(await readProgress(page)).toEqual(first);
 });
