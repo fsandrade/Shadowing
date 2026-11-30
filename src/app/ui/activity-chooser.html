@@ -20,6 +20,7 @@
 </div>
 
 @if (chooserVisible()) {
+  <div appDailyOverview [topicId]="topicPicked() ? topicId() : null"></div>
   <section class="chooser-section">
     <div class="source-tabs" role="group" aria-label="Content source">
       <button type="button" id="srcCatalog" [attr.aria-pressed]="source() === 'catalog'" (click)="pickSource('catalog')">Topic</button>

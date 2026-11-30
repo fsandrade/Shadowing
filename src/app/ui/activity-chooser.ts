@@ -10,6 +10,7 @@ import { CustomTopicStore } from '../state/custom-topic-store';
 import { FlowStore } from '../state/flow-store';
 import { PracticeStore } from '../state/practice-store';
 import { CustomTopic } from './custom-topic';
+import { DailyOverview } from './daily-overview';
 import { TopicList } from './topic-list';
 
 export type SourceTab = 'catalog' | 'custom';
@@ -29,7 +30,7 @@ const DURATIONS: readonly DurationOption[] = [
 
 @Component({
   selector: 'main[appActivityChooser]',
-  imports: [TopicList, CustomTopic],
+  imports: [TopicList, CustomTopic, DailyOverview],
   host: { class: 'chooser' },
   templateUrl: './activity-chooser.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

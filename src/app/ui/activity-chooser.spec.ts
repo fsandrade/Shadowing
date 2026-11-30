@@ -343,6 +343,20 @@ describe('ActivityChooser unlimited sessions', () => {
 });
 
 describe('ActivityChooser SRS gate', () => {
+  it('mounts the daily overview above the chooser once a kind is picked', () => {
+    const { fixture, cards, root } = render();
+    expect(root.querySelector('[appDailyOverview]')).toBeNull();
+
+    cards()[0].click();
+    fixture.detectChanges();
+
+    const overview = root.querySelector('[appDailyOverview]')!;
+    expect(overview).not.toBeNull();
+    expect(overview.querySelector('[data-stat="reviews-due"]')).not.toBeNull();
+    expect(overview.compareDocumentPosition(root.querySelector('#decks')!) &
+      Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('enables Start for review-only scopes', () => {
     seedV4(ALL_UNLOCKED, dueReviews(ALL_UNLOCKED.a));
 

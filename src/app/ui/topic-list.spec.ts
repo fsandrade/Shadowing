@@ -1,6 +1,8 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { Catalog } from '../core/catalog';
+import { PROGRESS_KEY } from '../data/progress-storage';
 import { RANDOM } from '../platform/rng';
 import { SafeStorage } from '../platform/storage';
 import { CATALOG } from '../state/catalog-token';
@@ -27,6 +29,28 @@ function master(...ids: string[]): void {
   ));
 }
 
+const COUNT_CATALOG: Catalog = {
+  loadedAt: DATA.loadedAt,
+  topics: [{ id: 'a', name: 'Everyday' }],
+  sentences: Array.from({ length: 10 }, (_, i) => ({
+    id: `c${i}`, topicId: 'a', text: `c${i}`,
+  })),
+};
+
+function seedStates(states: Record<string, string>): void {
+  localStorage.setItem(PROGRESS_KEY, JSON.stringify({
+    version: 4,
+    sentences: Object.fromEntries(Object.entries(states).map(([sentenceId, state]) => [
+      sentenceId, { sentenceId, state, dueAt: Date.now(), intervalDays: 0 },
+    ])),
+    days: {},
+    newByDay: {},
+    unlocks: {},
+    scheduledAttempts: [],
+    recentAttemptIds: [],
+  }));
+}
+
 @Component({
   imports: [TopicList],
   template: `<nav appTopicList [selected]="selected()" [hasPick]="hasPick()" (pick)="picked.push($event)"></nav>`,
@@ -39,7 +63,7 @@ class Host {
   readonly picked: Array<string | null> = [];
 }
 
-function render() {
+function render(catalog: Catalog = DATA) {
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     providers: [
@@ -48,7 +72,7 @@ function render() {
         provide: SafeStorage,
         useValue: storedSettings() as unknown as SafeStorage,
       },
-      { provide: CATALOG, useValue: DATA },
+      { provide: CATALOG, useValue: catalog },
       { provide: RANDOM, useValue: NO_SHUFFLE },
     ],
   });
@@ -113,30 +137,46 @@ describe('TopicList', () => {
     expect(root.querySelector('#myText')).toBeNull();
   });
 
-  it('shows how many sentences are left, per topic and overall', () => {
-    const { root } = render();
-    const label = (selector: string) =>
-      root.querySelector(`${selector} .deck-count`)?.textContent?.trim();
+  it('shows four compact counts with a full label on every tile', () => {
+    seedStates({
+      c3: 'learning', c4: 'learning', c5: 'relearning',
+      c6: 'review', c7: 'review', c8: 'review', c9: 'review',
+    });
+    const { root } = render(COUNT_CATALOG);
+    const tile = root.querySelector<HTMLButtonElement>('[data-deck-id="a"]')!;
 
-    expect(label('#allTopics')).toBe('6 left');
-    expect(label('[data-deck-id="a"]')).toBe('3 left');
-    expect(label('[data-deck-id="b"]')).toBe('1 left');
-    expect(label('[data-deck-id="c"]')).toBe('2 left');
+    expect(tile.textContent).toContain('N 3');
+    expect(tile.textContent).toContain('L 2');
+    expect(tile.textContent).toContain('RL 1');
+    expect(tile.textContent).toContain('R 4');
+    expect(tile.getAttribute('aria-label'))
+      .toBe('Topic: 3 new, 2 learning, 1 relearning, 4 review');
   });
 
-  it('counts mastered sentences as reviews still in the pool', () => {
+  it('shows the four counts for each topic and overall', () => {
+    const { root } = render();
+    const counts = (selector: string) =>
+      [...root.querySelectorAll(`${selector} .deck-count`)].map((el) => el.textContent?.trim());
+
+    expect(counts('#allTopics')).toEqual(['N 6', 'L 0', 'RL 0', 'R 0']);
+    expect(counts('[data-deck-id="a"]')).toEqual(['N 3', 'L 0', 'RL 0', 'R 0']);
+    expect(counts('[data-deck-id="b"]')).toEqual(['N 1', 'L 0', 'RL 0', 'R 0']);
+    expect(counts('[data-deck-id="c"]')).toEqual(['N 2', 'L 0', 'RL 0', 'R 0']);
+  });
+
+  it('counts mastered legacy sentences as reviews still in the pool', () => {
     master('s-a1', 's-a2', 's-a3');
     const { root } = render();
 
-    expect(root.querySelector('[data-deck-id="a"] .deck-count')?.textContent?.trim())
-      .toBe('3 left');
-    expect(root.querySelector('#allTopics .deck-count')?.textContent?.trim()).toBe('6 left');
+    expect(root.querySelector('[data-deck-id="a"]')?.textContent).toContain('R 3');
+    expect(root.querySelector('#allTopics')?.textContent).toContain('R 3');
   });
 
-  it('counts a fully reviewed corpus as six still in the pool', () => {
-    master('s-a1', 's-a2', 's-a3', 's-b1', 's-c1', 's-c2');
+  it('counts reviewed sentences as reviews rather than removing them from the pool', () => {
+    seedStates({ 's-a1': 'review', 's-a2': 'review', 's-a3': 'review' });
     const { root } = render();
 
-    expect(root.querySelector('#allTopics .deck-count')?.textContent?.trim()).toBe('6 left');
+    expect(root.querySelector('[data-deck-id="a"]')?.textContent).toContain('R 3');
+    expect(root.querySelector('#allTopics')?.textContent).toContain('R 3');
   });
 });
