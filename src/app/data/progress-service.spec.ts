@@ -27,6 +27,9 @@ const CATALOG: Catalog = {
   sentences: [
     { id: 's1', topicId: 'topic-a', text: LINE },
     { id: 's2', topicId: 'topic-a', text: OTHER },
+    ...Array.from({ length: 21 }, (_, i) => ({
+      id: `extra-${String(i).padStart(2, '0')}`, topicId: 'topic-a', text: `Extra sentence ${i}.`,
+    })),
   ],
 };
 
@@ -105,6 +108,32 @@ describe('ProgressService scheduling', () => {
 
     expect(scheduled).toHaveBeenCalledTimes(3);
     expect(unlock).toHaveBeenCalledExactlyOnceWith(CATALOG, 'topic-a', NOW);
+  });
+
+  it('exposes a graduation unlock through the unlocks signal immediately', () => {
+    const { progress, history } = setup();
+    progress.startSession('speaking', 'topic-a', 10);
+
+    progress.record(attempt({ attemptId: 'a1' }));
+    progress.record(attempt({ attemptId: 'a2' }));
+    progress.record(attempt({ attemptId: 'a3' }));
+
+    expect(history.unlocks().get('topic-a')).toEqual({
+      topicId: 'topic-a',
+      unlockedSentenceIds: expect.arrayContaining(['extra-20']),
+      lastUnlockedAt: NOW,
+    });
+    expect(history.unlocks().get('topic-a')?.unlockedSentenceIds).toHaveLength(21);
+  });
+
+  it('does not record an attempt after the session ends', () => {
+    const { progress, scheduled } = setup();
+    progress.startSession('speaking', 'topic-a', 10);
+    progress.endSession();
+
+    progress.record(attempt());
+
+    expect(scheduled).not.toHaveBeenCalled();
   });
 
   it('does not schedule extra practice', () => {

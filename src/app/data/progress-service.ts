@@ -95,12 +95,12 @@ export class ProgressService {
       similarity: Number(similarityFromCounts(counts).toFixed(4)),
     });
     if (!saved) { this.showStorageFull(); }
-    this.history.refresh();
 
     if (!attempt.extra && prior?.state === 'learning' && result?.state === 'review') {
       const sentence = this.catalog.sentences.find((s) => s.id === sentenceId);
       if (sentence) { this.storage.unlockNext(this.catalog, sentence.topicId, now); }
     }
+    this.history.refresh();
   }
 
   endSession(practisedMs = 0): void {
