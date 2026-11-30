@@ -882,7 +882,9 @@ test('five Speaking retries produce one scheduling change', async ({ page }) => 
   expect(progress.scheduledAttempts[0]).toMatchObject({
     rating: 'good', stateAtAttempt: 'new', extra: false,
   });
-  expect(progress.newByDay[localDay(new Date())]).toHaveLength(1);
+  expect(Object.values(progress.newByDay ?? {}).flat()).toEqual([
+    progress.scheduledAttempts[0].sentenceId,
+  ]);
 });
 
 test('a seeded v3 record migrates on first load and stays idempotent', async ({ page }) => {
