@@ -33,4 +33,8 @@ export class SettingsDrawer {
     this.settings.setRate(1);
     this.settings.setSlack(1);
   }
+
+  protected resetSrs(): void {
+    this.settings.resetSrsDefaults();
+  }
 }

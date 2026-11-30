@@ -13,3 +13,70 @@
     title="Back to the default speed and gap"
     (click)="resetPlayback()">Reset to playback defaults</button>
 </section>
+
+<section class="drawer-section">
+  <h3>Spaced repetition</h3>
+  <p class="drawer-note">How sentences move through New, Learning, Review and Relearning.</p>
+  <label title="New sentences introduced on one day">Daily new sentences
+    <input type="number" id="srsDailyNewLimit" step="any"
+      [value]="settings.dailyNewLimit()"
+      (input)="settings.setDailyNewLimit(+$any($event.target).value)">
+  </label>
+  <label title="Due Reviews that block new sentences in the current scope">Review workload threshold
+    <input type="number" id="srsWorkloadThreshold" step="any"
+      [value]="settings.workloadThreshold()"
+      (input)="settings.setWorkloadThreshold(+$any($event.target).value)">
+  </label>
+  <label title="First Learning step, in minutes">Initial learning step (minutes)
+    <input type="number" id="srsInitialLearningMinutes" step="any"
+      [value]="settings.initialLearningMinutes()"
+      (input)="settings.setInitialLearningMinutes(+$any($event.target).value)">
+  </label>
+  <label title="Days from graduation to the first Review">Second learning step (days)
+    <input type="number" id="srsSecondLearningIntervalDays" step="any"
+      [value]="settings.secondLearningIntervalDays()"
+      (input)="settings.setSecondLearningIntervalDays(+$any($event.target).value)">
+  </label>
+  <label title="Relearning step, in minutes">Relearning step (minutes)
+    <input type="number" id="srsRelearningMinutes" step="any"
+      [value]="settings.relearningMinutes()"
+      (input)="settings.setRelearningMinutes(+$any($event.target).value)">
+  </label>
+  <label title="Multiplier for a Hard answer during Learning">Hard step multiplier
+    <input type="number" id="srsHardStepMultiplier" step="any"
+      [value]="settings.hardStepMultiplier()"
+      (input)="settings.setHardStepMultiplier(+$any($event.target).value)">
+  </label>
+  <label title="Multiplier for a Hard answer during Review">Hard review multiplier
+    <input type="number" id="srsHardReviewMultiplier" step="any"
+      [value]="settings.hardReviewMultiplier()"
+      (input)="settings.setHardReviewMultiplier(+$any($event.target).value)">
+  </label>
+  <label title="Multiplier for a Good answer">Good multiplier
+    <input type="number" id="srsGoodMultiplier" step="any"
+      [value]="settings.goodMultiplier()"
+      (input)="settings.setGoodMultiplier(+$any($event.target).value)">
+  </label>
+  <label title="Multiplier for an Easy answer">Easy multiplier
+    <input type="number" id="srsEasyMultiplier" step="any"
+      [value]="settings.easyMultiplier()"
+      (input)="settings.setEasyMultiplier(+$any($event.target).value)">
+  </label>
+  <label title="How much a lapsed Review interval shrinks when it returns to Relearning">Relearning interval reduction
+    <input type="number" id="srsRelearningReduction" step="any"
+      [value]="settings.relearningReduction()"
+      (input)="settings.setRelearningReduction(+$any($event.target).value)">
+  </label>
+  <label title="Shortest interval between Reviews, in days">Minimum review interval (days)
+    <input type="number" id="srsMinIntervalDays" step="any"
+      [value]="settings.minIntervalDays()"
+      (input)="settings.setMinIntervalDays(+$any($event.target).value)">
+  </label>
+  <label title="Longest interval between Reviews, in days">Maximum review interval (days)
+    <input type="number" id="srsMaxIntervalDays" step="any"
+      [value]="settings.maxIntervalDays()"
+      (input)="settings.setMaxIntervalDays(+$any($event.target).value)">
+  </label>
+  <button type="button" class="drawer-link" id="resetSrs"
+    (click)="resetSrs()">Reset to SRS defaults</button>
+</section>
