@@ -1,7 +1,10 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { localDay, streaks } from '../core/days';
 import type { SentenceProgress } from '../core/progression';
-import { type StoredDay, ProgressStorage } from './progress-storage';
+import type { SrsProgress, SrsStats, TopicUnlockProgress } from '../core/srs/types';
+import {
+  type StoredDay, type StoredSentenceProgress, ProgressStorage,
+} from './progress-storage';
 
 export interface AccumulatedProgress {
   readonly currentStreak: number;
@@ -43,11 +46,44 @@ function dayTotals(day: StoredDay): DayTotals {
   };
 }
 
+function legacySentence(record: StoredSentenceProgress): SentenceProgress {
+  return {
+    bestStars: record.bestStars,
+    lastStars: record.lastStars ?? 0,
+    lastAttemptedAt: record.lastAttemptedAt,
+    streak: record.streak,
+    mastered: record.mastered ?? false,
+  };
+}
+
+function srsSentence(record: StoredSentenceProgress): SrsProgress {
+  return {
+    sentenceId: record.sentenceId,
+    state: record.state,
+    lastStars: record.lastStars,
+    lastGrade: record.lastGrade,
+    lastAttemptAt: record.lastAttemptAt,
+    dueAt: record.dueAt,
+    intervalDays: record.intervalDays,
+    learningStep: record.learningStep,
+    repetitions: record.repetitions,
+    lapses: record.lapses,
+    totalAttempts: record.totalAttempts,
+    previousIntervalDays: record.previousIntervalDays,
+    stability: record.stability,
+    difficulty: record.difficulty,
+    lastAttemptId: record.lastAttemptId,
+  };
+}
+
 @Injectable({ providedIn: 'root' })
 export class HistoryService {
   private readonly storage = inject(ProgressStorage);
 
   readonly progress = signal<ReadonlyMap<string, SentenceProgress>>(new Map());
+  readonly srsProgress = signal<ReadonlyMap<string, SrsProgress>>(new Map());
+  readonly unlocks = signal<ReadonlyMap<string, TopicUnlockProgress>>(new Map());
+  readonly newToday = signal(0);
 
   constructor() {
     this.refresh();
@@ -55,7 +91,30 @@ export class HistoryService {
 
   refresh(): void {
     const data = this.storage.read();
-    this.progress.set(new Map(Object.entries(data.sentences)));
+    const sentences = Object.entries(data.sentences);
+    this.progress.set(new Map(sentences.map(([id, record]) => [id, legacySentence(record)])));
+    this.srsProgress.set(new Map(sentences.map(([id, record]) => [id, srsSentence(record)])));
+    this.unlocks.set(new Map(Object.entries(data.unlocks)));
+    this.newToday.set(data.newByDay[localDay(new Date())]?.length ?? 0);
+  }
+
+  srsStats(): SrsStats {
+    const data = this.storage.read();
+    const reviews = data.scheduledAttempts.filter((attempt) =>
+      !attempt.extra
+      && (attempt.stateAtAttempt === 'review' || attempt.stateAtAttempt === 'relearning'));
+    const records = Object.values(data.sentences);
+    const now = Date.now();
+    return {
+      retentionRate: reviews.length
+        ? reviews.filter((attempt) => attempt.rating !== 'again').length / reviews.length
+        : null,
+      mature: records.filter((record) => record.state === 'review' && record.intervalDays >= 21).length,
+      learningWorkload: records.filter((record) =>
+        (record.state === 'learning' || record.state === 'relearning') && record.dueAt <= now,
+      ).length,
+      lapses: records.reduce((sum, record) => sum + record.lapses, 0),
+    };
   }
 
   totals(): PracticeTotals | null {

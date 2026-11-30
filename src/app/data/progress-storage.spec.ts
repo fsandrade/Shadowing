@@ -1,5 +1,9 @@
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Catalog } from '../core/catalog';
+import { localDay } from '../core/days';
+import { IntervalScheduler } from '../core/srs/interval-scheduler';
+import { DEFAULT_SRS_CONFIG, type SchedulingResult } from '../core/srs/types';
 import { SafeStorage } from '../platform/storage';
 import {
   LEGACY_SESSIONS_KEY,
@@ -7,6 +11,7 @@ import {
   ProgressStorage,
   RECENT_ATTEMPTS_KEY,
   RECENT_LIMIT,
+  type ScheduledAttemptInput,
 } from './progress-storage';
 
 interface Store {
@@ -84,7 +89,184 @@ function record(
   });
 }
 
+const NOW = Date.parse('2026-11-30T09:00:00.000Z');
+
+function v3Sentence(id: string, bestStars: number, attemptedAt: unknown = NOW) {
+  return {
+    bestStars,
+    lastStars: bestStars,
+    lastAttemptedAt: attemptedAt,
+    streak: bestStars >= 5 ? 1 : 0,
+    mastered: bestStars >= 5,
+    topicId: 'topic-a',
+  };
+}
+
+function legacyV3() {
+  const sentences: Record<string, unknown> = {};
+  for (let i = 0; i < 19; i++) {
+    sentences[`a-${String(i).padStart(2, '0')}`] = v3Sentence(`a-${i}`, 4);
+  }
+  sentences['bad-time'] = v3Sentence('bad-time', 0, 'not-a-timestamp');
+  sentences['old-mastered'] = v3Sentence('old-mastered', 5);
+  sentences['unmastered'] = v3Sentence('unmastered', 0);
+  return { version: 3, sentences, days: {} };
+}
+
+function resultAt(intervalDays: number): SchedulingResult {
+  return {
+    state: 'review',
+    dueAt: NOW + intervalDays * 86_400_000,
+    intervalDays,
+    learningStep: 0,
+    repetitions: 1,
+    lapses: 0,
+    previousIntervalDays: null,
+    stability: null,
+    difficulty: null,
+  };
+}
+
+function attemptAt(
+  at: number,
+  attemptId: string,
+  result: SchedulingResult,
+  extra = false,
+): ScheduledAttemptInput {
+  return {
+    attemptId,
+    sentenceId: 's1',
+    at,
+    rating: 'good',
+    stateAtAttempt: 'review',
+    result,
+    extra,
+    stars: 4,
+    status: 'scored',
+    mode: 'speech',
+    transcript: '',
+    targetWordCount: 1,
+    matchedWordCount: 1,
+    similarity: 1,
+  };
+}
+
+function relearningAttemptFor(store: ProgressStorage, sentenceId: string): ScheduledAttemptInput {
+  const progress = store.read().sentences[sentenceId]!;
+  const at = NOW + 60_000;
+  return {
+    attemptId: `relearning-${sentenceId}`,
+    sentenceId,
+    at,
+    rating: 'good',
+    stateAtAttempt: 'review',
+    result: new IntervalScheduler().schedule(progress, 'good', at, DEFAULT_SRS_CONFIG),
+    extra: false,
+    stars: 4,
+    status: 'scored',
+    mode: 'speech',
+    transcript: '',
+    targetWordCount: 1,
+    matchedWordCount: 1,
+    similarity: 1,
+  };
+}
+
 beforeEach(() => TestBed.resetTestingModule());
+
+describe('v4 migration', () => {
+  beforeEach(() => vi.spyOn(Date, 'now').mockReturnValue(NOW));
+  afterEach(() => vi.restoreAllMocks());
+
+  it('migrates v3 progress, unlocks and invalid timestamps', () => {
+    const { store } = setup({ [PROGRESS_KEY]: legacyV3() });
+    const first = store.read();
+
+    expect(first.version).toBe(4);
+    expect(first.sentences['unmastered']).toMatchObject({
+      state: 'learning',
+      dueAt: NOW + 10 * 60_000,
+    });
+    expect(first.sentences['old-mastered']).toMatchObject({ state: 'review', intervalDays: 1 });
+    expect(first.unlocks['topic-a'].unlockedSentenceIds).toContain('old-mastered');
+    expect(first.sentences['bad-time'].lastAttemptAt).toBeNull();
+
+    const unlockedBefore = first.unlocks['topic-a'].unlockedSentenceIds;
+    store.recordScheduledAttempt(relearningAttemptFor(store, 'old-mastered'));
+    expect(store.read().unlocks['topic-a'].unlockedSentenceIds).toEqual(unlockedBefore);
+  });
+
+  it('returns the same v4 record on repeated reads', () => {
+    const { store } = setup({ [PROGRESS_KEY]: legacyV3() });
+
+    const first = store.read();
+    expect(store.read()).toEqual(first);
+  });
+
+  it('retries migration after a failed write without resetting fields', () => {
+    const { store, storage } = setup({ [PROGRESS_KEY]: legacyV3() }, PROGRESS_KEY);
+
+    const first = store.read();
+    storage.failKey = undefined;
+    const second = store.read();
+
+    expect(second).toEqual(first);
+    expect(second.sentences['unmastered'].state).toBe('learning');
+  });
+});
+
+describe('scheduled attempts', () => {
+  it('ignores stale attempts and duplicate ids', () => {
+    const { store } = setup();
+
+    store.recordScheduledAttempt(attemptAt(NOW + 1000, 'id-1', resultAt(10)));
+    store.recordScheduledAttempt(attemptAt(NOW, 'id-2', resultAt(20)));
+    store.recordScheduledAttempt(attemptAt(NOW + 1000, 'id-1', resultAt(30)));
+
+    expect(store.read().sentences['s1']).toMatchObject(resultAt(10));
+    expect(store.read().days[localDay(new Date(NOW + 1000))].scoredAttempts).toBe(1);
+    expect(store.read().scheduledAttempts).toHaveLength(2);
+  });
+
+  it('charges newByDay once and never for extra practice', () => {
+    const { store } = setup();
+    const day = localDay(new Date(NOW));
+
+    store.recordScheduledAttempt({
+      ...attemptAt(NOW, 'new-1', resultAt(1)),
+      stateAtAttempt: 'new',
+    });
+    store.recordScheduledAttempt({
+      ...attemptAt(NOW + 1000, 'extra-1', resultAt(2), true),
+      sentenceId: 's2',
+    });
+
+    const progress = store.read();
+    expect(progress.newByDay[day]).toEqual(['s1']);
+    expect(progress.sentences['s2']).toBeUndefined();
+    expect(progress.scheduledAttempts.map((a) => a.extra)).toEqual([false, true]);
+  });
+
+  it('unlocks the next shortest sentence and persists the time', () => {
+    const { store } = setup();
+    const catalog: Catalog = {
+      loadedAt: '',
+      topics: [{ id: 'topic-a', name: 'A' }],
+      sentences: Array.from({ length: 22 }, (_, i) => ({
+        id: `a-${String(i).padStart(2, '0')}`,
+        topicId: 'topic-a',
+        text: `${'word '.repeat(i).trim()}`,
+      })),
+    };
+
+    expect(store.unlockNext(catalog, 'topic-a', NOW)).toBe(true);
+
+    const unlocked = store.read().unlocks['topic-a'];
+    expect(unlocked.unlockedSentenceIds).toHaveLength(21);
+    expect(unlocked.unlockedSentenceIds).toContain('a-20');
+    expect(unlocked.lastUnlockedAt).toBe(NOW);
+  });
+});
 
 describe('ProgressStorage', () => {
   it('stores per-sentence progress and per-day totals, not a growing attempt log', () => {
@@ -96,14 +278,14 @@ describe('ProgressStorage', () => {
     expect(record(store, 's2', null, at)).toBe(true);
 
     const progress = store.read();
-    expect(progress.sentences['s1']).toEqual({
+    expect(progress.sentences['s1']).toMatchObject({
       bestStars: 5,
       lastStars: 5,
       lastAttemptedAt: Date.parse(at),
       streak: 1,
       mastered: false,
     });
-    expect(progress.sentences['s2']).toEqual({
+    expect(progress.sentences['s2']).toMatchObject({
       bestStars: 0,
       lastStars: 0,
       lastAttemptedAt: Date.parse(at),
@@ -116,7 +298,7 @@ describe('ProgressStorage', () => {
       starsSum: 8,
       sentenceIds: ['s1'],
     });
-    expect(storage.map.get(PROGRESS_KEY)).toBe(progress);
+    expect(storage.map.get(PROGRESS_KEY)).toEqual(progress);
     expect((storage.map.get(RECENT_ATTEMPTS_KEY) as unknown[]).length).toBe(3);
   });
 
@@ -187,7 +369,7 @@ describe('ProgressStorage', () => {
     expect(() => record(store, 's1', 5)).not.toThrow();
   });
 
-  it('masters a sentence after three consecutive good ratings and writes version 3', () => {
+  it('masters a sentence after three consecutive good ratings and writes version 4', () => {
     const { store, storage } = setup();
     const start = Date.parse('2026-11-24T09:00:00.000Z');
     const at = (i: number) => new Date(start + i).toISOString();
@@ -197,11 +379,11 @@ describe('ProgressStorage', () => {
     record(store, 's1', 4, at(2));
 
     const progress = store.read();
-    expect(progress.version).toBe(3);
+    expect(progress.version).toBe(4);
     expect(progress.sentences['s1']).toMatchObject({
       bestStars: 5, lastStars: 4, streak: 3, mastered: true,
     });
-    expect((storage.map.get(PROGRESS_KEY) as { version: number }).version).toBe(3);
+    expect((storage.map.get(PROGRESS_KEY) as { version: number }).version).toBe(4);
   });
 
   it('resets the streak on a failed rating but keeps mastery once earned', () => {
@@ -275,11 +457,11 @@ describe('ProgressStorage', () => {
     });
 
     const progress = store.read();
-    expect(progress.version).toBe(3);
+    expect(progress.version).toBe(4);
     expect(progress.sentences['s1']).toMatchObject({ streak: 1, mastered: true });
     expect(progress.sentences['s2']).toMatchObject({ streak: 0, mastered: false });
     expect(progress.sentences['s3']).toMatchObject({ streak: 0, mastered: false });
     expect(progress.days['2026-11-24']).toEqual(day);
-    expect((storage.map.get(PROGRESS_KEY) as { version: number }).version).toBe(3);
+    expect((storage.map.get(PROGRESS_KEY) as { version: number }).version).toBe(4);
   });
 });

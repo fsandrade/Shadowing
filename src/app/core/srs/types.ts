@@ -64,6 +64,27 @@ export const DEFAULT_SRS_CONFIG: SrsConfig = {
   workloadThreshold: 20,
 };
 
+export interface ScheduledAttemptLog {
+  readonly sentenceId: string;
+  readonly stateAtAttempt: ReviewState;
+  readonly rating: ReviewRating;
+  readonly at: number;
+  readonly extra: boolean;
+}
+
+export interface TopicUnlockProgress {
+  readonly topicId: string;
+  readonly unlockedSentenceIds: readonly string[];
+  readonly lastUnlockedAt: number | null;
+}
+
+export interface SrsStats {
+  retentionRate: number | null;
+  mature: number;
+  learningWorkload: number;
+  lapses: number;
+}
+
 export interface Scheduler {
   schedule(
     progress: SrsProgress | null,

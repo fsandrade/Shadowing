@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { localDay } from '../core/days';
 import { HistoryService } from './history-service';
+import { PROGRESS_KEY } from './progress-storage';
 
 function storageKeys() {
   return Object.keys(localStorage).filter((k) => k.startsWith('shadowing.'));
@@ -123,5 +125,112 @@ describe('HistoryService sentence progress', () => {
     history.refresh();
 
     expect(history.progress().get('s9')?.bestStars).toBe(5);
+  });
+});
+
+function srsSentence(overrides: Record<string, unknown>) {
+  return {
+    sentenceId: 's1',
+    state: 'new',
+    lastStars: null,
+    lastGrade: null,
+    lastAttemptAt: null,
+    dueAt: Date.now(),
+    intervalDays: 0,
+    learningStep: 0,
+    repetitions: 0,
+    lapses: 0,
+    totalAttempts: 0,
+    previousIntervalDays: null,
+    stability: null,
+    difficulty: null,
+    lastAttemptId: null,
+    bestStars: 0,
+    lastAttemptedAt: 0,
+    streak: 0,
+    mastered: false,
+    ...overrides,
+  };
+}
+
+describe('HistoryService SRS progress', () => {
+  it('exposes SRS progress, unlocks and today new count', () => {
+    const today = localDay(new Date());
+    localStorage.setItem(PROGRESS_KEY, JSON.stringify({
+      version: 4,
+      sentences: {
+        r1: srsSentence({ sentenceId: 'r1', state: 'review', intervalDays: 21, lapses: 1 }),
+        l1: srsSentence({ sentenceId: 'l1', state: 'learning' }),
+      },
+      days: {},
+      newByDay: { [today]: ['r1', 'l1'] },
+      unlocks: {
+        'topic-a': {
+          topicId: 'topic-a',
+          unlockedSentenceIds: ['r1', 'l1'],
+          lastUnlockedAt: 100,
+        },
+      },
+      scheduledAttempts: [],
+      recentAttemptIds: [],
+    }));
+
+    const history = TestBed.inject(HistoryService);
+    history.refresh();
+
+    expect(history.srsProgress().get('r1')).toMatchObject({ state: 'review', intervalDays: 21 });
+    expect(history.unlocks().get('topic-a')?.unlockedSentenceIds).toEqual(['r1', 'l1']);
+    expect(history.newToday()).toBe(2);
+    expect(history.progress().get('r1')).toMatchObject({ bestStars: 0, mastered: false });
+  });
+
+  it('computes retention, mature, workload and lapses from stored SRS data', () => {
+    const now = Date.now();
+    const attempt = (
+      sentenceId: string,
+      stateAtAttempt: string,
+      rating: string,
+      extra = false,
+    ) => ({ sentenceId, stateAtAttempt, rating, at: now, extra });
+    localStorage.setItem(PROGRESS_KEY, JSON.stringify({
+      version: 4,
+      sentences: {
+        r1: srsSentence({ sentenceId: 'r1', state: 'review', intervalDays: 21 }),
+        r2: srsSentence({ sentenceId: 'r2', state: 'review', intervalDays: 5, lapses: 1 }),
+        l1: srsSentence({ sentenceId: 'l1', state: 'learning', dueAt: now - 1 }),
+        l2: srsSentence({ sentenceId: 'l2', state: 'learning', dueAt: now + 60_000 }),
+        rl1: srsSentence({ sentenceId: 'rl1', state: 'relearning', dueAt: now - 1, lapses: 2 }),
+      },
+      days: {},
+      newByDay: {},
+      unlocks: {},
+      scheduledAttempts: [
+        attempt('r1', 'review', 'good'),
+        attempt('r2', 'review', 'again'),
+        attempt('rl1', 'relearning', 'good'),
+        attempt('r1', 'review', 'good', true),
+        attempt('l1', 'learning', 'good'),
+      ],
+      recentAttemptIds: [],
+    }));
+
+    const history = TestBed.inject(HistoryService);
+
+    expect(history.srsStats()).toEqual({
+      retentionRate: 2 / 3,
+      mature: 1,
+      learningWorkload: 2,
+      lapses: 3,
+    });
+  });
+
+  it('returns empty stats before any scheduled attempts', () => {
+    const history = TestBed.inject(HistoryService);
+    expect(history.srsStats()).toEqual({
+      retentionRate: null,
+      mature: 0,
+      learningWorkload: 0,
+      lapses: 0,
+    });
   });
 });
