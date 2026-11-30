@@ -7,7 +7,7 @@ import type {
   ReviewRating, ReviewState, ScheduledAttemptLog, SchedulingResult, TopicUnlockProgress,
 } from '../core/srs/types';
 import { DEFAULT_SRS_CONFIG } from '../core/srs/types';
-import { initialUnlockedIds, nextUnlockId } from '../core/unlock';
+import { initialUnlockedIds, nextUnlockId, unlockedSentences } from '../core/unlock';
 import { SafeStorage } from '../platform/storage';
 import { CORPUS } from './corpus';
 import { DECKS, DECK_SENTENCE_IDS } from './corpus-meta';
@@ -475,15 +475,10 @@ function snapshotUnlocks(
   }
 
   const unlocks: Record<string, TopicUnlockProgress> = {};
-  for (const [topicId, group] of groupsByTopic(sentences)) {
-    const initial = initialUnlockedIds(group, DEFAULT_SRS_CONFIG.initialUnlockedCount);
-    const legacyMastered = initialUnlockedIds(
-      group.filter((s) => mastered.has(s.id)),
-      group.length,
-    );
+  for (const [topicId, group] of groupsByTopic(unlockedSentences(sentences, mastered))) {
     unlocks[topicId] = {
       topicId,
-      unlockedSentenceIds: [...new Set([...initial, ...legacyMastered])],
+      unlockedSentenceIds: group.map((s) => s.id),
       lastUnlockedAt: null,
     };
   }

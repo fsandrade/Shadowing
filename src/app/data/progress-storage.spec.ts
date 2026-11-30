@@ -203,6 +203,19 @@ describe('v4 migration', () => {
     expect(store.read()).toEqual(first);
   });
 
+  it('preserves previously unlocked sentences when a mastered sentence is in the shortest pool', () => {
+    const sentences: Record<string, unknown> = {};
+    for (let i = 0; i < 25; i++) {
+      const id = `a-${String(i).padStart(2, '0')}`;
+      sentences[id] = { ...v3Sentence(id, i === 5 ? 5 : 0), text: 'word '.repeat(i).trim() };
+    }
+    const { store } = setup({ [PROGRESS_KEY]: { version: 3, sentences, days: {} } });
+
+    const unlocked = store.read().unlocks['topic-a'].unlockedSentenceIds;
+    expect(unlocked).toHaveLength(21);
+    expect(unlocked).toContain('a-20');
+  });
+
   it('retries migration after a failed write without resetting fields', () => {
     const v3 = legacyV3();
     const { store, storage } = setup({ [PROGRESS_KEY]: v3 }, PROGRESS_KEY);
