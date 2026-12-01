@@ -20,6 +20,7 @@
 </div>
 
 @if (chooserVisible()) {
+  <div appDailyOverview [topicId]="topicPicked() ? topicId() : null"></div>
   <section class="chooser-section">
     <div class="source-tabs" role="group" aria-label="Content source">
       <button type="button" id="srcCatalog" [attr.aria-pressed]="source() === 'catalog'" (click)="pickSource('catalog')">Topic</button>
@@ -29,6 +30,9 @@
     @if (source() === 'catalog') {
       <h3 class="chooser-heading">Topic</h3>
       <nav appTopicList [selected]="topicId()" [hasPick]="topicPicked()" (pick)="pickTopic($event)"></nav>
+      @if (topicPicked() && !practice.hasScheduled()) {
+        <p class="empty-schedule">Nothing scheduled right now. Reviews will appear as they become due.</p>
+      }
     } @else {
       <div appCustomTopic></div>
     }
@@ -103,5 +107,10 @@
 
 <button type="button" id="startActivity" class="start-btn"
   [disabled]="!ready()"
-  [title]="mastered() ? (topicId() === null ? 'Every sentence in the corpus is mastered' : 'Every sentence in this topic is mastered') : 'Start this activity'"
+  title="Start this activity"
   (click)="begin()">Start</button>
+
+<button type="button" id="extraPractice" class="start-btn"
+  [disabled]="kind() === null"
+  title="Practise unlocked sentences outside the schedule"
+  (click)="startExtra()">Extra practice</button>

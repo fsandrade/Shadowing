@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AttemptCoordinator } from '../data/attempt-coordinator';
 import { Speaker } from '../platform/speaker';
 import { SafeStorage } from '../platform/storage';
 import { BannerStore } from '../state/banner-store';
@@ -819,5 +820,39 @@ describe('PlaybackService validation timing', () => {
     await vi.advanceTimersByTimeAsync(1000);
 
     expect(aborted).toHaveBeenCalled();
+  });
+});
+
+describe('PlaybackService attempt finality', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('flushes an attempt before the loop advances', async () => {
+    const t = setup(1000);
+    const coordinator = TestBed.inject(AttemptCoordinator);
+    const seen: Array<[number, number]> = [];
+    vi.spyOn(coordinator, 'flush').mockImplementation((index) => {
+      seen.push([index, t.practice.index()]);
+    });
+
+    t.playback.play();
+    await vi.advanceTimersByTimeAsync(2000);
+
+    expect(seen).toEqual([[0, 0]]);
+    expect(t.practice.index()).toBe(1);
+  });
+
+  it('flushes an attempt before a manual next', () => {
+    const t = setup(1000);
+    const coordinator = TestBed.inject(AttemptCoordinator);
+    const seen: Array<[number, number]> = [];
+    vi.spyOn(coordinator, 'flush').mockImplementation((index) => {
+      seen.push([index, t.practice.index()]);
+    });
+
+    t.playback.next();
+
+    expect(seen).toEqual([[0, 0]]);
+    expect(t.practice.index()).toBe(1);
   });
 });

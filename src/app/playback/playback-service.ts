@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { stripTags } from '../core/text';
 import { pauseMs } from '../core/timing';
+import { AttemptCoordinator } from '../data/attempt-coordinator';
 import { Clock } from '../platform/clock';
 import { Speaker } from '../platform/speaker';
 import { BannerStore } from '../state/banner-store';
@@ -37,6 +38,7 @@ export class PlaybackService {
   private readonly banner = inject(BannerStore);
   private readonly voices = inject(VoiceStore);
   private readonly flow = inject(FlowStore);
+  private readonly coordinator = inject(AttemptCoordinator);
 
   private generation = 0;
   private silentStreak = 0;
@@ -94,7 +96,9 @@ export class PlaybackService {
   }
 
   next(): void {
-    this.practice.markSpoken(this.practice.index());
+    const index = this.practice.index();
+    this.practice.markSpoken(index);
+    this.coordinator.flush(index);
     this.practice.advance();
     if (this.practice.playing()) { this.play(); } else { this.bump(); }
   }
@@ -198,6 +202,7 @@ export class PlaybackService {
 
       repeatsDone = 0;
       this.practice.markSpoken(index);
+      this.coordinator.flush(index);
       this.practice.advance();
     }
   }

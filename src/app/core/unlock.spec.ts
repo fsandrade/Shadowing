@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Sentence } from './catalog';
-import { INITIAL_POOL_SIZE, unlockedSentences } from './unlock';
+import {
+  INITIAL_POOL_SIZE, initialUnlockedIds, nextUnlockId, unlockedSentences,
+} from './unlock';
 import { sortByDifficulty } from './word-count';
 
 function deck(topicId: string, size: number): Sentence[] {
@@ -69,5 +71,31 @@ describe('unlockedSentences', () => {
   it('ignores mastered ids that are not in the input', () => {
     expect(unlockedSentences(deck('a', 25), new Set(['missing'])))
       .toHaveLength(INITIAL_POOL_SIZE);
+  });
+});
+
+describe('initialUnlockedIds', () => {
+  it('takes the shortest ids, shortest first', () => {
+    const sentences = deck('a', 25).reverse();
+
+    expect(initialUnlockedIds(sentences, 20)).toEqual(ids(deck('a', 20)));
+  });
+
+  it('takes everything when the pool is smaller than the count', () => {
+    expect(initialUnlockedIds(deck('a', 3), 20)).toEqual(ids(deck('a', 3)));
+  });
+});
+
+describe('nextUnlockId', () => {
+  it('returns the shortest still-locked sentence', () => {
+    const sentences = deck('a', 25);
+    const unlocked = ids(sentences.slice(0, 20)).concat('a-99');
+
+    expect(nextUnlockId(sentences, unlocked)).toBe('a-20');
+  });
+
+  it('returns null when nothing is left to unlock', () => {
+    const sentences = deck('a', 5);
+    expect(nextUnlockId(sentences, ids(sentences))).toBeNull();
   });
 });

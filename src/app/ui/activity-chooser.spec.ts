@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HistoryService } from '../data/history-service';
+import { PROGRESS_KEY } from '../data/progress-storage';
 import { SENTENCE_IDS } from '../data/progress-service';
 import { RANDOM } from '../platform/rng';
 import {
@@ -30,6 +31,39 @@ function master(...ids: string[]): void {
       attemptedAt: new Date(base + i).toISOString(),
     }))),
   ));
+}
+
+const ALL_UNLOCKED = {
+  a: ['s-a1', 's-a2', 's-a3'],
+  b: ['s-b1'],
+  c: ['s-c1', 's-c2'],
+};
+
+function seedV4(
+  unlocked: Record<string, readonly string[]>,
+  sentences: Record<string, Record<string, unknown>> = {},
+): void {
+  localStorage.setItem(PROGRESS_KEY, JSON.stringify({
+    version: 4,
+    sentences,
+    days: {},
+    newByDay: {},
+    unlocks: Object.fromEntries(Object.entries(unlocked).map(([topicId, ids]) => [
+      topicId,
+      { topicId, unlockedSentenceIds: [...ids], lastUnlockedAt: null },
+    ])),
+    scheduledAttempts: [],
+    recentAttemptIds: [],
+  }));
+}
+
+function dueReviews(ids: readonly string[]): Record<string, Record<string, unknown>> {
+  return Object.fromEntries(ids.map((sentenceId) => [sentenceId, {
+    sentenceId,
+    state: 'review',
+    dueAt: Date.now() - 1000,
+    intervalDays: 10,
+  }]));
 }
 
 @Component({
@@ -145,8 +179,8 @@ describe('ActivityChooser', () => {
     expect(start().disabled).toBe(false);
   });
 
-  it('disables Start when every sentence in the picked topic is mastered', () => {
-    master('s-a1', 's-a2', 's-a3');
+  it('keeps Start available when a mastered topic is now due for review', () => {
+    seedV4(ALL_UNLOCKED, dueReviews(['s-a1', 's-a2', 's-a3']));
     const { fixture, cards, root, start } = render();
 
     cards()[0].click();
@@ -154,8 +188,8 @@ describe('ActivityChooser', () => {
     root.querySelector<HTMLButtonElement>('[data-deck-id="a"]')!.click();
     fixture.detectChanges();
 
-    expect(start().disabled).toBe(true);
-    expect(start().title).toBe('Every sentence in this topic is mastered');
+    expect(start().disabled).toBe(false);
+    expect(start().title).toBe('Start this activity');
   });
 
   it('still starts a topic that has sentences left', () => {
@@ -171,8 +205,8 @@ describe('ActivityChooser', () => {
     expect(start().title).toBe('Start this activity');
   });
 
-  it('disables Start for All topics once everything is mastered', () => {
-    master('s-a1', 's-a2', 's-a3', 's-b1', 's-c1', 's-c2');
+  it('keeps Start available for All topics when every sentence is a review', () => {
+    seedV4(ALL_UNLOCKED, dueReviews(Object.values(ALL_UNLOCKED).flat()));
     const { fixture, cards, root, start } = render();
 
     cards()[0].click();
@@ -180,8 +214,8 @@ describe('ActivityChooser', () => {
     root.querySelector<HTMLButtonElement>('#allTopics')!.click();
     fixture.detectChanges();
 
-    expect(start().disabled).toBe(true);
-    expect(start().title).toBe('Every sentence in the corpus is mastered');
+    expect(start().disabled).toBe(false);
+    expect(start().title).toBe('Start this activity');
   });
 
   it('keeps both cards enabled here, since the browser can transcribe speech', () => {
@@ -308,6 +342,98 @@ describe('ActivityChooser unlimited sessions', () => {
   });
 });
 
+describe('ActivityChooser SRS gate', () => {
+  it('mounts the daily overview above the chooser once a kind is picked', () => {
+    const { fixture, cards, root } = render();
+    expect(root.querySelector('[appDailyOverview]')).toBeNull();
+
+    cards()[0].click();
+    fixture.detectChanges();
+
+    const overview = root.querySelector('[appDailyOverview]')!;
+    expect(overview).not.toBeNull();
+    expect(overview.querySelector('[data-stat="reviews-due"]')).not.toBeNull();
+    expect(overview.compareDocumentPosition(root.querySelector('#decks')!) &
+      Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('enables Start for review-only scopes', () => {
+    seedV4(ALL_UNLOCKED, dueReviews(ALL_UNLOCKED.a));
+
+    const { fixture, cards, root, start } = render();
+    cards()[0].click();
+    fixture.detectChanges();
+    root.querySelector<HTMLButtonElement>('[data-deck-id="a"]')!.click();
+    fixture.detectChanges();
+
+    expect(start().disabled).toBe(false);
+  });
+
+  it('shows an empty message and keeps extra practice available', () => {
+    seedV4({ a: [], b: [], c: [] });
+
+    const { fixture, cards, root, start } = render();
+    cards()[0].click();
+    fixture.detectChanges();
+    root.querySelector<HTMLButtonElement>('[data-deck-id="b"]')!.click();
+    fixture.detectChanges();
+
+    expect(root.querySelector('.empty-schedule')?.textContent)
+      .toContain('Nothing scheduled right now');
+    expect(start().disabled).toBe(true);
+    const extra = root.querySelector<HTMLButtonElement>('#extraPractice')!;
+    expect(extra.disabled).toBe(false);
+  });
+
+  it('disables Start when the only review is not due yet', () => {
+    seedV4({ a: ['s-a1'], b: [], c: [] }, {
+      's-a1': {
+        sentenceId: 's-a1',
+        state: 'review',
+        dueAt: Date.now() + 86_400_000,
+      },
+    });
+
+    const { fixture, cards, root, start } = render();
+    cards()[0].click();
+    fixture.detectChanges();
+    root.querySelector<HTMLButtonElement>('[data-deck-id="a"]')!.click();
+    fixture.detectChanges();
+
+    expect(start().disabled).toBe(true);
+    expect(root.querySelector('.empty-schedule')?.textContent)
+      .toContain('Nothing scheduled right now');
+  });
+
+  it('bases Start on the picked topic, not the previous session topic', () => {
+    seedV4({ a: ['s-a1', 's-a2', 's-a3'], b: [], c: [] });
+    const { fixture, cards, root, start } = render();
+    cards()[0].click();
+    fixture.detectChanges();
+    root.querySelector<HTMLButtonElement>('[data-deck-id="a"]')!.click();
+    fixture.detectChanges();
+    expect(start().disabled).toBe(false);
+
+    root.querySelector<HTMLButtonElement>('[data-deck-id="b"]')!.click();
+    fixture.detectChanges();
+    expect(start().disabled).toBe(true);
+  });
+
+  it('starts extra practice with the extra flag', async () => {
+    const { fixture, cards, root, flow } = render();
+    cards()[0].click();
+    fixture.detectChanges();
+    root.querySelector<HTMLButtonElement>('[data-deck-id="b"]')!.click();
+    fixture.detectChanges();
+
+    const spy = vi.spyOn(flow, 'start');
+    root.querySelector<HTMLButtonElement>('#extraPractice')!.click();
+    await fixture.whenStable();
+
+    expect(spy).toHaveBeenCalledWith('speaking', 'catalog', 'b', 10, true);
+  });
+});
+
 describe('ActivityChooser practice panels', () => {
   const FULL = {
     currentStreak: 12,
@@ -330,7 +456,9 @@ describe('ActivityChooser practice panels', () => {
       provide: HistoryService,
       useValue: {
         totals: () => totals as ReturnType<HistoryService['totals']>,
-        progress: () => new Map(),
+        srsProgress: () => new Map(),
+        unlocks: () => new Map(),
+        newToday: () => 0,
       } as unknown as HistoryService,
     }]);
     r.fixture.detectChanges();

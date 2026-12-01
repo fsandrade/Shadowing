@@ -1,5 +1,6 @@
 import { effect, inject, Injectable, untracked } from '@angular/core';
 import { MAX_STARS } from './core/scoring';
+import { AttemptCoordinator } from './data/attempt-coordinator';
 import { ProgressService } from './data/progress-service';
 import { PlaybackService } from './playback/playback-service';
 import { MicrophoneService } from './platform/microphone';
@@ -29,6 +30,7 @@ export class AppStartup {
   private readonly validation = inject(ValidationService);
   private readonly mic = inject(MicrophoneService);
   private readonly progress = inject(ProgressService);
+  private readonly coordinator = inject(AttemptCoordinator);
 
   run(): void {
     this.timer.reset(this.settings.durationMin());
@@ -94,21 +96,21 @@ export class AppStartup {
     const line = this.practice.lines()[lineIndex];
     if (!line) { return; }
 
-    this.progress.record({
-      line,
+    this.coordinator.recordCandidate(lineIndex, line, {
       baseText: plainText,
       transcript: result.transcript,
       stars: result.stars,
       status: result.status,
+      attemptId: crypto.randomUUID(),
+      mode: 'speech',
+      correct: null,
     });
   }
 
   private releaseMicOnUnload(): void {
     const release = () => {
       this.mic.release();
-
-      
-      
+      this.coordinator.flushAll();
       this.progress.endSession(this.timer.consumedMs());
     };
     addEventListener('pagehide', release);

@@ -162,7 +162,9 @@ describe('SessionSummary', () => {
             currentStreak: 4,
             longestStreak: 11,
           }),
-          progress: () => new Map(),
+          srsProgress: () => new Map(),
+          unlocks: () => new Map(),
+          newToday: () => 0,
         },
       },
     ]);

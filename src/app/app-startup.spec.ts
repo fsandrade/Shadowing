@@ -1,11 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppStartup } from './app-startup';
+import { AttemptCoordinator } from './data/attempt-coordinator';
 import { ProgressService, SENTENCE_IDS } from './data/progress-service';
 import { MicrophoneService } from './platform/microphone';
 import { Speaker } from './platform/speaker';
 import { SafeStorage } from './platform/storage';
-import { PlaybackService, type RepeatPolicy } from './playback/playback-service';
+import { PlaybackService, type RepeatPolicy, type ValidationHook } from './playback/playback-service';
 import { CATALOG } from './state/catalog-token';
 import { PracticeStore } from './state/practice-store';
 import { SettingsStore } from './state/settings-store';
@@ -14,6 +15,12 @@ import { NO_SHUFFLE, TEST_CATALOG } from './testing/catalog';
 import { RANDOM } from './platform/rng';
 
 const DATA = TEST_CATALOG;
+
+beforeEach(() => {
+  for (const key of Object.keys(localStorage).filter((k) => k.startsWith('shadowing.'))) {
+    localStorage.removeItem(key);
+  }
+});
 
 function setup(beforeRun?: (playback: PlaybackService) => void) {
   TestBed.resetTestingModule();
@@ -77,6 +84,32 @@ describe('AppStartup', () => {
 
     expect(ended).not.toHaveBeenCalled();
   });
+
+  it('flushes a pending attempt before ending the session on pagehide', () => {
+    const { progress } = setup();
+    const coordinator = TestBed.inject(AttemptCoordinator);
+    progress.startSession('speaking', 'a', 5);
+    const record = vi.spyOn(progress, 'record');
+    const ended = vi.spyOn(progress, 'endSession');
+    const candidate = {
+      baseText: 'a1',
+      transcript: 'a1',
+      stars: 4,
+      status: 'scored' as const,
+      attemptId: 'pending-1',
+      mode: 'speech' as const,
+      correct: null,
+    };
+
+    coordinator.recordCandidate(0, 'a1', candidate);
+
+    window.dispatchEvent(new Event('pagehide'));
+
+    expect(record).toHaveBeenCalledTimes(1);
+    expect(record).toHaveBeenCalledWith({ ...candidate, line: 'a1', extra: false });
+    expect(record.mock.invocationCallOrder[0]).toBeLessThan(ended.mock.invocationCallOrder[0]);
+    expect(ended).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('AppStartup repeat policy', () => {
@@ -131,5 +164,50 @@ describe('AppStartup repeat policy', () => {
       [0, { transcript: 'no speech', stars: null, status: 'failed' }],
     ]));
     expect(policy()!(0, 0)).toBe(true);
+  });
+});
+
+describe('AppStartup speaking attempt source', () => {
+  function captureHook() {
+    let hook: ValidationHook | null = null;
+    const deps = setup((playback) => {
+      vi.spyOn(playback, 'setValidationHook').mockImplementation((fn) => { hook = fn; });
+    });
+    return { ...deps, hook: () => hook };
+  }
+
+  it('records a scored result through the coordinator', async () => {
+    const { hook, practice, settings, validation } = captureHook();
+    settings.setSttEnabled(true);
+    practice.selectTopic('a');
+    vi.spyOn(validation, 'begin').mockImplementation((lineIndex) => {
+      validation.results.set(new Map([[lineIndex, {
+        transcript: 'a1', stars: 4, status: 'scored',
+      }]]));
+      return Promise.resolve();
+    });
+    vi.spyOn(validation, 'dispose').mockImplementation(() => {});
+    const coordinator = TestBed.inject(AttemptCoordinator);
+    const record = vi.spyOn(coordinator, 'recordCandidate');
+
+    await hook()!(0, 'a1');
+
+    expect(record).toHaveBeenCalledWith(0, 'a1', expect.objectContaining({
+      mode: 'speech',
+      correct: null,
+      status: 'scored',
+      stars: 4,
+      attemptId: expect.any(String),
+    }));
+  });
+
+  it('does not create a candidate when STT is off', () => {
+    const { hook, settings } = captureHook();
+    settings.setSttEnabled(false);
+    const coordinator = TestBed.inject(AttemptCoordinator);
+    const record = vi.spyOn(coordinator, 'recordCandidate');
+
+    expect(hook()!(0, 'a1')).toBeNull();
+    expect(record).not.toHaveBeenCalled();
   });
 });

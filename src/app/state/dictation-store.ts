@@ -1,7 +1,7 @@
 import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { stripTags } from '../core/text';
 import { isTypingCorrect } from '../core/typing';
-import { ProgressService } from '../data/progress-service';
+import { AttemptCoordinator } from '../data/attempt-coordinator';
 import { FlowStore } from './flow-store';
 import { PracticeStore } from './practice-store';
 import { SessionTimerStore } from './session-timer-store';
@@ -12,7 +12,7 @@ export type ChallengeStatus = 'todo' | 'correct' | 'incorrect';
 export class DictationStore {
   private readonly practice = inject(PracticeStore);
   private readonly timer = inject(SessionTimerStore);
-  private readonly progress = inject(ProgressService);
+  private readonly coordinator = inject(AttemptCoordinator);
   private readonly flow = inject(FlowStore);
 
   readonly lines = this.practice.lines;
@@ -60,12 +60,14 @@ export class DictationStore {
 
     this.timer.countSpoken(i);
     this.timer.recordStars(i, correct ? 5 : 0);
-    this.progress.record({
-      line: this.lines()[i] ?? '',
+    this.coordinator.recordCandidate(i, this.lines()[i] ?? '', {
       baseText: base,
       transcript: typed,
       stars: correct ? 5 : null,
       status: correct ? 'scored' : 'failed',
+      attemptId: crypto.randomUUID(),
+      mode: 'typing',
+      correct,
     });
 
     return correct ? 'correct' : 'incorrect';
@@ -73,6 +75,7 @@ export class DictationStore {
 
   skip(): void {
     const i = this.index();
+    this.coordinator.abandon(i);
     const statuses = new Map(this.statuses());
     statuses.set(i, 'incorrect');
     this.statuses.set(statuses);

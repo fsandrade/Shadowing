@@ -1,9 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { localDay } from '../core/days';
 import { SafeStorage } from '../platform/storage';
 import { CATALOG } from './catalog-token';
 import { CustomTopicStore } from './custom-topic-store';
 import { HistoryService } from '../data/history-service';
+import { PROGRESS_KEY, type StoredProgressV4, type StoredSentenceProgress } from '../data/progress-storage';
+import { Clock } from '../platform/clock';
 import { PracticeStore } from './practice-store';
 import { SettingsStore } from './settings-store';
 import { NO_SHUFFLE, signedOutBackend, storedSettings, TEST_CATALOG } from '../testing/catalog';
@@ -11,6 +14,109 @@ import type { Catalog } from '../core/catalog';
 import { RANDOM } from '../platform/rng';
 
 const DATA = TEST_CATALOG;
+const NOW = Date.parse('2026-11-30T12:00:00Z');
+
+const SRS_CATALOG: Catalog = {
+  loadedAt: '2026-11-30T00:00:00Z',
+  topics: [{ id: 'topic-a', name: 'A' }],
+  sentences: Array.from({ length: 25 }, (_, i) => ({
+    id: `s-${String(i).padStart(2, '0')}`,
+    topicId: 'topic-a',
+    text: `line ${i}`,
+  })),
+};
+
+const UNLOCKED = [
+  ...Array.from({ length: 8 }, (_, i) => `s-${String(i).padStart(2, '0')}`),
+  's-20',
+  's-24',
+];
+
+const SRS_RECORDS: Record<string, Partial<StoredSentenceProgress>> = {
+  's-00': { state: 'review', dueAt: NOW - 2 * 86_400_000, intervalDays: 10 },
+  's-01': { state: 'review', dueAt: NOW - 86_400_000, intervalDays: 10 },
+  's-02': { state: 'review', dueAt: NOW - 3 * 86_400_000, intervalDays: 10 },
+  's-03': { state: 'learning', dueAt: NOW - 60_000, learningStep: 0 },
+  's-04': { state: 'learning', dueAt: NOW - 120_000, learningStep: 1 },
+  's-05': { state: 'relearning', dueAt: NOW - 30_000 },
+  's-24': { state: 'review', dueAt: NOW + 86_400_000, intervalDays: 1 },
+};
+
+const EXPECTED_QUEUE = [
+  'line 2', 'line 0', 'line 1', 'line 4', 'line 3', 'line 5',
+  'line 6', 'line 7', 'line 20',
+];
+
+function srsRecord(
+  id: string,
+  overrides: Partial<StoredSentenceProgress> = {},
+): StoredSentenceProgress {
+  return {
+    sentenceId: id,
+    state: 'new',
+    lastStars: null,
+    lastGrade: null,
+    lastAttemptAt: null,
+    dueAt: NOW,
+    intervalDays: 0,
+    learningStep: 0,
+    repetitions: 0,
+    lapses: 0,
+    totalAttempts: 0,
+    previousIntervalDays: null,
+    stability: null,
+    difficulty: null,
+    lastAttemptId: null,
+    bestStars: 0,
+    lastAttemptedAt: 0,
+    streak: 0,
+    mastered: false,
+    ...overrides,
+  };
+}
+
+function seedSrs(
+  sentences: Record<string, Partial<StoredSentenceProgress>>,
+  unlockedIds: readonly string[] = UNLOCKED,
+  newTodayIds: readonly string[] = [],
+): void {
+  const data: StoredProgressV4 = {
+    version: 4,
+    sentences: Object.fromEntries(
+      Object.entries(sentences).map(([id, value]) => [id, srsRecord(id, value)]),
+    ),
+    days: {},
+    newByDay: { [localDay(new Date())]: [...newTodayIds] },
+    unlocks: {
+      'topic-a': {
+        topicId: 'topic-a',
+        unlockedSentenceIds: [...unlockedIds],
+        lastUnlockedAt: null,
+      },
+    },
+    scheduledAttempts: [],
+    recentAttemptIds: [],
+  };
+  localStorage.setItem(PROGRESS_KEY, JSON.stringify(data));
+}
+
+function setupSrs() {
+  TestBed.resetTestingModule();
+  TestBed.configureTestingModule({
+    providers: [
+      ...signedOutBackend(),
+      { provide: SafeStorage, useValue: storedSettings() as unknown as SafeStorage },
+      { provide: CATALOG, useValue: SRS_CATALOG },
+      { provide: RANDOM, useValue: NO_SHUFFLE },
+      { provide: Clock, useValue: { now: () => NOW } },
+    ],
+  });
+  return {
+    store: TestBed.inject(PracticeStore),
+    history: TestBed.inject(HistoryService),
+    settings: TestBed.inject(SettingsStore),
+  };
+}
 
 beforeEach(() => {
   for (const key of Object.keys(localStorage).filter((k) => k.startsWith('shadowing.'))) {
@@ -18,26 +124,20 @@ beforeEach(() => {
   }
 });
 
-function seedAttempts(attempts: unknown[]): void {
-  localStorage.setItem('shadowing.attempts', JSON.stringify(attempts));
-}
-
-function attempt(
-  sentenceId: string,
-  stars: number | null,
-  attemptedAt = new Date().toISOString(),
-): Record<string, unknown> {
-  return {
-    sentenceId,
-    status: stars === null ? 'failed' : 'scored',
-    stars,
-    attemptedAt,
+function seedUnlocks(idsByTopic: Record<string, readonly string[]>): void {
+  const data: StoredProgressV4 = {
+    version: 4,
+    sentences: {},
+    days: {},
+    newByDay: {},
+    unlocks: Object.fromEntries(Object.entries(idsByTopic).map(([topicId, ids]) => [
+      topicId,
+      { topicId, unlockedSentenceIds: [...ids], lastUnlockedAt: null },
+    ])),
+    scheduledAttempts: [],
+    recentAttemptIds: [],
   };
-}
-
-function master(sentenceId: string): Record<string, unknown>[] {
-  const base = Date.parse('2026-11-20T09:00:00.000Z');
-  return [0, 1, 2].map((i) => attempt(sentenceId, 4, new Date(base + i).toISOString()));
+  localStorage.setItem(PROGRESS_KEY, JSON.stringify(data));
 }
 
 function setup() {
@@ -47,7 +147,7 @@ function setup() {
       ...signedOutBackend(),
       {
         provide: SafeStorage,
-        useValue: storedSettings() as unknown as SafeStorage,
+        useValue: storedSettings({ srsDailyNewLimit: 200 }) as unknown as SafeStorage,
       },
       { provide: CATALOG, useValue: DATA },
       { provide: RANDOM, useValue: NO_SHUFFLE },
@@ -161,17 +261,17 @@ describe('PracticeStore progressive rendering', () => {
   };
 
   function withMany() {
-    seedAttempts(many.sentences.flatMap((s) => master(s.id)));
+    seedUnlocks({ big: many.sentences.map((s) => s.id) });
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
         ...signedOutBackend(),
         {
           provide: SafeStorage,
-          useValue: storedSettings() as unknown as SafeStorage,
+          useValue: storedSettings({ srsDailyNewLimit: 200 }) as unknown as SafeStorage,
         },
         { provide: CATALOG, useValue: many },
-      { provide: RANDOM, useValue: NO_SHUFFLE },
+        { provide: RANDOM, useValue: NO_SHUFFLE },
       ],
     });
     return TestBed.inject(PracticeStore);
@@ -250,53 +350,7 @@ describe('PracticeStore progressive rendering', () => {
   });
 });
 
-describe('PracticeStore study queue', () => {
-  it('keeps mastered sentences for review, after learning and new sentences', () => {
-    seedAttempts(master('s-a1'));
-    const { store } = setup();
-    store.selectTopic('a');
-    expect(store.lines()).toEqual(['a2', 'a3', 'a1']);
-  });
-
-  it('puts weaker grades first, then unseen sentences', () => {
-    seedAttempts([attempt('s-a1', 2), attempt('s-a2', 4)]);
-    const { store } = setup();
-    store.selectTopic('a');
-    expect(store.lines()).toEqual(['a1', 'a2', 'a3']);
-  });
-
-  it('keeps the queue snapshot when history changes mid-session', () => {
-    const { store, history } = setup();
-    store.selectTopic('a');
-    const running = [...store.lines()];
-
-    seedAttempts([attempt('s-a1', 5)]);
-    history.refresh();
-
-    expect(store.lines()).toEqual(running);
-  });
-
-  it('rebuilds the queue when the topic changes', () => {
-    seedAttempts([attempt('s-b1', 5)]);
-    const { store } = setup();
-
-    store.selectTopic('b');
-    expect(store.lines()).toEqual(['b1']);
-
-    store.selectTopic('a');
-    expect(store.lines()).toEqual(['a1', 'a2', 'a3']);
-  });
-
-  it('does not filter custom text through the queue', () => {
-    seedAttempts([attempt('s-a1', 5)]);
-    const { store, custom } = setup();
-    custom.setText('Mine. Yours.');
-    store.useCustomText();
-    expect(store.lines()).toEqual(['Mine.', 'Yours.']);
-  });
-});
-
-describe('PracticeStore progressive pool', () => {
+describe('PracticeStore unlocks', () => {
   const twentyFive: Catalog = {
     loadedAt: '2026-08-06T00:00:00Z',
     topics: [{ id: 'big', name: 'Big' }],
@@ -312,39 +366,26 @@ describe('PracticeStore progressive pool', () => {
         ...signedOutBackend(),
         {
           provide: SafeStorage,
-          useValue: storedSettings() as unknown as SafeStorage,
+          useValue: storedSettings({ srsDailyNewLimit: 200 }) as unknown as SafeStorage,
         },
         { provide: CATALOG, useValue: catalog },
         { provide: RANDOM, useValue: NO_SHUFFLE },
       ],
     });
-    return {
-      store: TestBed.inject(PracticeStore),
-      history: TestBed.inject(HistoryService),
-    };
+    return { store: TestBed.inject(PracticeStore) };
   }
 
-  function setupBig() {
-    return setupCatalog(twentyFive);
-  }
-
-  it('starts with twenty lines and unlocks the next on mastery', () => {
-    const { store, history } = setupBig();
+  it('uses persisted unlocks rather than deriving them from mastery', () => {
+    seedUnlocks({ big: twentyFive.sentences.slice(0, 21).map((s) => s.id) });
+    const { store } = setupCatalog(twentyFive);
     store.selectTopic('big');
 
-    expect(store.lines()).toHaveLength(20);
-    expect(store.lines()[0]).toBe('line 0');
-    expect(store.lines()).not.toContain('line 20');
-
-    seedAttempts(master('s-000'));
-    history.refresh();
-    expect(store.lines()).toHaveLength(20);
-
-    store.selectTopic('big');
     expect(store.lines()).toHaveLength(21);
     expect(store.lines()).toContain('line 20');
-    expect(store.lines().at(-1)).toBe('line 0');
-    expect(store.countsFor('big')).toEqual({ fresh: 20, learning: 0, due: 1 });
+    expect(store.lines()).not.toContain('line 21');
+    expect(store.countsFor('big')).toEqual({
+      fresh: 21, learning: 0, relearning: 0, review: 0,
+    });
   });
 
   it('counts unlocked lines per topic without leaking unlocks across topics', () => {
@@ -360,61 +401,90 @@ describe('PracticeStore progressive pool', () => {
         })),
       ],
     };
-    const { store, history } = setupCatalog(catalog);
-
-    seedAttempts(master('s-000'));
-    history.refresh();
+    seedUnlocks({
+      big: catalog.sentences.slice(0, 21).map((s) => s.id),
+      other: catalog.sentences.slice(25, 45).map((s) => s.id),
+    });
+    const { store } = setupCatalog(catalog);
     store.selectTopic(null);
 
     expect(store.lines()).toHaveLength(41);
-    expect(store.countsFor('big')).toEqual({ fresh: 20, learning: 0, due: 1 });
-    expect(store.countsFor('other')).toEqual({ fresh: 20, learning: 0, due: 0 });
-    expect(store.countsFor(null)).toEqual({ fresh: 40, learning: 0, due: 1 });
+    expect(store.countsFor('big').fresh).toBe(21);
+    expect(store.countsFor('other').fresh).toBe(20);
+    expect(store.countsFor(null).fresh).toBe(41);
   });
 });
 
-describe('PracticeStore deck counts', () => {
-  it('counts new and learning sentences across all topics', () => {
-    seedAttempts([attempt('s-a1', 5)]);
-    const { store } = setup();
+describe('PracticeStore SRS queue', () => {
+  it('builds a frozen SRS queue and exposes four counts', () => {
+    seedSrs(SRS_RECORDS);
+    const { store, history } = setupSrs();
+    store.selectTopic('topic-a');
 
-    expect(store.countsFor(null)).toEqual({ fresh: 5, learning: 1, due: 0 });
-    expect(store.countsFor('a')).toEqual({ fresh: 2, learning: 1, due: 0 });
-    expect(store.countsFor('b')).toEqual({ fresh: 1, learning: 0, due: 0 });
-    expect(store.countsFor('c')).toEqual({ fresh: 2, learning: 0, due: 0 });
-  });
+    expect(store.lines()).toEqual(EXPECTED_QUEUE);
+    expect(store.countsFor('topic-a')).toEqual({
+      fresh: 3, learning: 2, relearning: 1, review: 4,
+    });
 
-  it('counts a failed sentence as learning', () => {
-    seedAttempts([attempt('s-a1', null)]);
-    const { store } = setup();
-
-    expect(store.countsFor('a')).toEqual({ fresh: 2, learning: 1, due: 0 });
-  });
-
-  it('counts a mastered sentence as due once it has three good ratings', () => {
-    seedAttempts([...master('s-a1')]);
-    const { store } = setup();
-
-    expect(store.countsFor('a')).toEqual({ fresh: 2, learning: 0, due: 1 });
-    expect(store.countsFor(null)).toEqual({ fresh: 5, learning: 0, due: 1 });
-  });
-
-  it('reports only due sentences for a fully mastered topic', () => {
-    seedAttempts([...master('s-a1'), ...master('s-a2'), ...master('s-a3')]);
-    const { store } = setup();
-
-    expect(store.countsFor('a')).toEqual({ fresh: 0, learning: 0, due: 3 });
-    expect(store.countsFor(null)).toEqual({ fresh: 3, learning: 0, due: 3 });
-  });
-
-  it('updates when history refreshes', () => {
-    const { store, history } = setup();
-    expect(store.countsFor('a')).toEqual({ fresh: 3, learning: 0, due: 0 });
-
-    seedAttempts(master('s-a1'));
+    seedSrs({ ...SRS_RECORDS, 's-06': { state: 'learning', dueAt: NOW - 1_000 } });
     history.refresh();
 
-    expect(store.countsFor('a')).toEqual({ fresh: 2, learning: 0, due: 1 });
+    expect(store.lines()).toEqual(EXPECTED_QUEUE);
+    expect(store.countsFor('topic-a').learning).toBe(3);
+  });
+
+  it('uses persisted unlocks and excludes future reviews', () => {
+    seedSrs(SRS_RECORDS);
+    const { store } = setupSrs();
+    store.selectTopic('topic-a');
+
+    expect(store.lines()).not.toContain('line 24');
+    expect(store.lines()).toContain('line 20');
+    expect(store.lines()).not.toContain('line 9');
+  });
+
+  it('includes future reviews in extra practice', () => {
+    seedSrs(SRS_RECORDS);
+    const { store } = setupSrs();
+    store.extraPractice.set(true);
+    store.selectTopic('topic-a');
+
+    expect(store.lines()).toContain('line 24');
+    expect(store.lines()).toHaveLength(10);
+  });
+
+  it('reduces the daily new allowance by newToday', () => {
+    seedSrs({});
+    const { store, history } = setupSrs();
+    store.selectTopic('topic-a');
+    expect(store.lines()).toHaveLength(5);
+
+    seedSrs({}, UNLOCKED, UNLOCKED.slice(0, 4));
+    history.refresh();
+    store.selectTopic('topic-a');
+    expect(store.lines()).toHaveLength(1);
+  });
+
+  it('extra practice ignores the daily new allowance', () => {
+    seedSrs({}, UNLOCKED, UNLOCKED);
+    const { store } = setupSrs();
+    store.extraPractice.set(true);
+    store.selectTopic('topic-a');
+
+    expect(store.lines()).toHaveLength(10);
+  });
+
+  it('does not treat a future review as scheduled work', () => {
+    seedSrs(
+      { 's-00': { state: 'review', dueAt: NOW + 86_400_000, intervalDays: 1 } },
+      ['s-00'],
+    );
+    const { store } = setupSrs();
+    store.selectTopic('topic-a');
+
+    expect(store.countsFor('topic-a').review).toBe(1);
+    expect(store.lines()).toEqual([]);
+    expect(store.hasScheduled()).toBe(false);
   });
 });
 

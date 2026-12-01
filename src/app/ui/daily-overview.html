@@ -1,0 +1,14 @@
+<h3 class="panel-title">Daily overview</h3>
+<div class="panel-stats">
+  <span class="summary-stat" data-stat="reviews-due">Due reviews {{ reviews().due }}</span>
+  <span class="summary-stat" data-stat="overdue">(overdue {{ reviews().overdue }})</span>
+  <span class="summary-stat" data-stat="learn">Learn {{ counts().learning }}</span>
+  <span class="summary-stat" data-stat="relearn">Relearn {{ counts().relearning }}</span>
+  <span class="summary-stat" data-stat="new-today">New today {{ newToday() }} / {{ settings.dailyNewLimit() }} remaining</span>
+  <span class="summary-stat" data-stat="workload">Workload {{ workload() }} / {{ settings.workloadThreshold() }}</span>
+</div>
+<p class="overview-stats">
+  <span data-stat="retention">Retention {{ retention() }}</span>
+  <span data-stat="mature">Mature {{ stats().mature }}</span>
+  <span data-stat="lapses">Lapses {{ stats().lapses }}</span>
+</p>

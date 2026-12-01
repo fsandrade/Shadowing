@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
-import type { DeckCounts } from '../core/progression';
 import { PracticeStore } from '../state/practice-store';
 
 @Component({
@@ -15,12 +14,12 @@ export class TopicList {
   readonly hasPick = input(false);
   readonly pick = output<string | null>();
 
-  protected countsFor(topicId: string | null): DeckCounts {
+  protected counts(topicId: string | null) {
     return this.practice.countsFor(topicId);
   }
 
   protected countLabel(topicId: string | null): string {
-    const counts = this.countsFor(topicId);
-    return `${counts.fresh} new, ${counts.learning} learning, ${counts.due} due`;
+    const c = this.counts(topicId);
+    return `Topic: ${c.fresh} new, ${c.learning} learning, ${c.relearning} relearning, ${c.review} review`;
   }
 }

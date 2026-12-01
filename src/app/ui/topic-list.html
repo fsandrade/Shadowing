@@ -3,14 +3,16 @@
     type="button"
     id="allTopics"
     [attr.aria-pressed]="selected() === null && hasPick()"
+    [attr.aria-label]="countLabel(null)"
     title="Practise every topic"
     (click)="pick.emit(null)"
   >
     <span class="deck-name">All topics</span>
-    <span class="deck-counts" [attr.aria-label]="countLabel(null)">
-      <span class="deck-count new" [class.zero]="countsFor(null).fresh === 0" [attr.title]="countLabel(null)">N {{ countsFor(null).fresh }}</span>
-      <span class="deck-count learn" [class.zero]="countsFor(null).learning === 0" [attr.title]="countLabel(null)">L {{ countsFor(null).learning }}</span>
-      <span class="deck-count due" [class.zero]="countsFor(null).due === 0" [attr.title]="countLabel(null)">D {{ countsFor(null).due }}</span>
+    <span class="deck-counts" aria-hidden="true">
+      <span class="deck-count">N {{ counts(null).fresh }}</span>
+      <span class="deck-count">L {{ counts(null).learning }}</span>
+      <span class="deck-count">RL {{ counts(null).relearning }}</span>
+      <span class="deck-count">R {{ counts(null).review }}</span>
     </span>
   </button>
 
@@ -19,14 +21,16 @@
       type="button"
       [attr.data-deck-id]="topic.id"
       [attr.aria-pressed]="topic.id === selected()"
+      [attr.aria-label]="countLabel(topic.id)"
       [title]="'Practise only ' + topic.name"
       (click)="pick.emit(topic.id)"
     >
       <span class="deck-name">{{ topic.name }}</span>
-      <span class="deck-counts" [attr.aria-label]="countLabel(topic.id)">
-        <span class="deck-count new" [class.zero]="countsFor(topic.id).fresh === 0" [attr.title]="countLabel(topic.id)">N {{ countsFor(topic.id).fresh }}</span>
-        <span class="deck-count learn" [class.zero]="countsFor(topic.id).learning === 0" [attr.title]="countLabel(topic.id)">L {{ countsFor(topic.id).learning }}</span>
-        <span class="deck-count due" [class.zero]="countsFor(topic.id).due === 0" [attr.title]="countLabel(topic.id)">D {{ countsFor(topic.id).due }}</span>
+      <span class="deck-counts" aria-hidden="true">
+        <span class="deck-count">N {{ counts(topic.id).fresh }}</span>
+        <span class="deck-count">L {{ counts(topic.id).learning }}</span>
+        <span class="deck-count">RL {{ counts(topic.id).relearning }}</span>
+        <span class="deck-count">R {{ counts(topic.id).review }}</span>
       </span>
     </button>
   }

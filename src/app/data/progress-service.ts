@@ -3,9 +3,13 @@ import type { PracticeKind } from '../core/activity';
 import {
   type AttemptCounts, similarityFromCounts, speechCounts,
 } from '../core/scoring';
+import { dictationRating, normalizeSpeakingScore } from '../core/srs/ratings';
 import { typingCounts } from '../core/typing';
+import { Clock } from '../platform/clock';
 import { BannerStore } from '../state/banner-store';
+import { CATALOG } from '../state/catalog-token';
 import { MESSAGES } from '../state/messages';
+import { SCHEDULER } from '../state/scheduler-token';
 import { SettingsStore } from '../state/settings-store';
 import type { SentenceIds } from './corpus-source';
 import { HistoryService } from './history-service';
@@ -22,6 +26,10 @@ export interface Attempt {
   readonly transcript: string;
   readonly stars: number | null;
   readonly status: AttemptStatus;
+  readonly attemptId: string;
+  readonly extra: boolean;
+  readonly mode: PracticeMode;
+  readonly correct: boolean | null;
 }
 
 function uuid(): string {
@@ -34,6 +42,9 @@ export class ProgressService {
   private readonly sentenceIds = inject(SENTENCE_IDS);
   private readonly history = inject(HistoryService);
   private readonly storage = inject(ProgressStorage);
+  private readonly scheduler = inject(SCHEDULER);
+  private readonly clock = inject(Clock);
+  private readonly catalog = inject(CATALOG);
   private readonly banner = inject(BannerStore);
 
   private sessionId: string | null = null;
@@ -56,20 +67,39 @@ export class ProgressService {
     const sentenceId = this.sentenceIds.get(attempt.line);
     if (!sentenceId) { return; }
 
+    const rating = attempt.mode === 'typing'
+      ? dictationRating(attempt.correct ?? false)
+      : attempt.status === 'failed' ? 'again' : normalizeSpeakingScore(attempt.stars);
+    if (rating === null) { return; }
+
+    const now = this.clock.now();
+    const prior = this.history.srsProgress().get(sentenceId) ?? null;
+    const result = attempt.extra
+      ? null
+      : this.scheduler.schedule(prior, rating, now, this.settings.srsConfig());
     const counts = this.countsFor(attempt);
-    const saved = this.storage.recordAttempt({
-      sessionId,
+    const saved = this.storage.recordScheduledAttempt({
+      attemptId: attempt.attemptId,
       sentenceId,
-      mode: this.mode(),
-      status: attempt.status,
+      at: now,
+      rating,
+      stateAtAttempt: prior?.state ?? 'new',
+      result,
+      extra: attempt.extra,
       stars: attempt.stars,
+      status: attempt.status,
+      mode: attempt.mode,
       transcript: attempt.transcript,
       targetWordCount: counts.targetLength,
       matchedWordCount: counts.matched,
       similarity: Number(similarityFromCounts(counts).toFixed(4)),
-      attemptedAt: new Date().toISOString(),
     });
     if (!saved) { this.showStorageFull(); }
+
+    if (!attempt.extra && prior?.state === 'learning' && result?.state === 'review') {
+      const sentence = this.catalog.sentences.find((s) => s.id === sentenceId);
+      if (sentence) { this.storage.unlockNext(this.catalog, sentence.topicId, now); }
+    }
     this.history.refresh();
   }
 
@@ -88,12 +118,8 @@ export class ProgressService {
     this.banner.show(MESSAGES.storageFull, 'storage');
   }
 
-  private mode(): PracticeMode {
-    return this.settings.typingMode() ? 'typing' : 'speech';
-  }
-
   private countsFor(attempt: Attempt): AttemptCounts {
-    return this.mode() === 'typing'
+    return attempt.mode === 'typing'
       ? typingCounts(attempt.baseText, attempt.transcript)
       : speechCounts(attempt.baseText, attempt.transcript);
   }

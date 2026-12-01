@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AttemptCoordinator } from '../data/attempt-coordinator';
 import { HistoryService } from '../data/history-service';
 import { ProgressService, SENTENCE_IDS } from '../data/progress-service';
 import { MicrophoneService } from '../platform/microphone';
@@ -164,7 +165,7 @@ describe('FlowStore starting a session', () => {
     expect(practice.lines()).not.toEqual(['a1', 'a2', 'a3']);
   });
 
-  it('keeps a mastered sentence in the next session queue, after learning sentences', async () => {
+  it('excludes a not-yet-due review from the next session queue', async () => {
     const { flow, practice, history } = setup();
 
     await flow.start('speaking', 'catalog', 'a', 10);
@@ -182,7 +183,7 @@ describe('FlowStore starting a session', () => {
     flow.finish();
     await flow.start('speaking', 'catalog', 'a', 10);
 
-    expect(practice.lines()).toEqual(['a2', 'a3', 'a1']);
+    expect(practice.lines()).toEqual(['a2', 'a3']);
   });
 
   it('switches to the learner\'s own text for My text', async () => {
@@ -343,6 +344,63 @@ describe('FlowStore finishing', () => {
     await flow.start('dictation', 'catalog', 'a', 5);
     expect(flow.result()).toBeNull();
     expect(flow.screen()).toBe('dictation');
+  });
+});
+
+describe('FlowStore attempt finality', () => {
+  it('carries the extra-practice flag into the practice store', async () => {
+    const { flow, practice } = setup();
+
+    await flow.start('speaking', 'catalog', 'a', 10, true);
+
+    expect(practice.extraPractice()).toBe(true);
+    expect(flow.extraPractice()).toBe(true);
+  });
+
+  it('flushes pending attempts before finishing a session', async () => {
+    const { flow } = setup();
+    await flow.start('speaking', 'catalog', 'a', 10);
+    const coordinator = TestBed.inject(AttemptCoordinator);
+    const progress = TestBed.inject(ProgressService);
+    const record = vi.spyOn(progress, 'record').mockImplementation(() => {});
+
+    coordinator.recordCandidate(0, 'a1', {
+      baseText: 'a1', transcript: 'a1', stars: 4, status: 'scored',
+      attemptId: 'pending', mode: 'speech', correct: null,
+    });
+    flow.finish();
+
+    expect(record).toHaveBeenCalledOnce();
+    expect(record).toHaveBeenCalledWith(expect.objectContaining({ attemptId: 'pending' }));
+  });
+
+  it('drops attempts left pending after finish when the next session starts', async () => {
+    const { flow } = setup();
+    await flow.start('speaking', 'catalog', 'a', 10);
+    const coordinator = TestBed.inject(AttemptCoordinator);
+    const progress = TestBed.inject(ProgressService);
+    const record = vi.spyOn(progress, 'record').mockImplementation(() => {});
+
+    flow.finish();
+    coordinator.recordCandidate(0, 'a1', {
+      baseText: 'a1', transcript: 'a1', stars: 4, status: 'scored',
+      attemptId: 'late', mode: 'speech', correct: null,
+    });
+
+    await flow.start('speaking', 'catalog', 'a', 10);
+    coordinator.flushAll();
+
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it('does not flush attempts when no session is running', () => {
+    const { flow } = setup();
+    const coordinator = TestBed.inject(AttemptCoordinator);
+    const flushAll = vi.spyOn(coordinator, 'flushAll');
+
+    flow.finish();
+
+    expect(flushAll).not.toHaveBeenCalled();
   });
 });
 

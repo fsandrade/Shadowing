@@ -3,6 +3,21 @@ import { sortByDifficulty } from './word-count';
 
 export const INITIAL_POOL_SIZE = 20;
 
+export function initialUnlockedIds(
+  sentences: readonly Sentence[],
+  count: number,
+): readonly string[] {
+  return sortByDifficulty(sentences).slice(0, Math.max(0, count)).map((s) => s.id);
+}
+
+export function nextUnlockId(
+  sentences: readonly Sentence[],
+  unlockedIds: readonly string[],
+): string | null {
+  const unlocked = new Set(unlockedIds);
+  return sortByDifficulty(sentences).find((s) => !unlocked.has(s.id))?.id ?? null;
+}
+
 export function unlockedSentences(
   sentences: readonly Sentence[],
   masteredIds: ReadonlySet<string>,
