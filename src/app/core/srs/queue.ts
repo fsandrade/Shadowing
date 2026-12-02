@@ -14,7 +14,7 @@ export function buildSrsQueue(input: {
   const { sentences, progress, now, config, rng, newIntroducedToday } = input;
   const reviews: Array<{ sentence: Sentence; dueAt: number }> = [];
   const steps: Array<{ sentence: Sentence; progress: SrsProgress }> = [];
-  const freshByTopic = new Map<string, Sentence[]>();
+  const fresh: Sentence[] = [];
   const introducedByTopic = new Map<string, number>();
 
   for (const sentence of sentences) {
@@ -26,9 +26,7 @@ export function buildSrsQueue(input: {
     }
     const record = progress.get(sentence.id);
     if (!record || record.state === 'new') {
-      const fresh = freshByTopic.get(sentence.topicId) ?? [];
       fresh.push(sentence);
-      freshByTopic.set(sentence.topicId, fresh);
     } else if (record.dueAt <= now) {
       if (record.state === 'review') {
         reviews.push({ sentence, dueAt: record.dueAt });
@@ -53,10 +51,15 @@ export function buildSrsQueue(input: {
     .map(({ sentence }) => sentence);
 
   const allowedNew: Sentence[] = [];
-  for (const [topicId, fresh] of freshByTopic) {
-    const introduced = introducedByTopic.get(topicId) ?? 0;
+  const allowedByTopic = new Map<string, number>();
+  for (const sentence of shuffle(fresh, rng)) {
+    const introduced = introducedByTopic.get(sentence.topicId) ?? 0;
     const newLimit = Math.max(0, config.dailyNewLimit - introduced);
-    allowedNew.push(...shuffle(fresh, rng).slice(0, newLimit));
+    const allowed = allowedByTopic.get(sentence.topicId) ?? 0;
+    if (allowed < newLimit) {
+      allowedNew.push(sentence);
+      allowedByTopic.set(sentence.topicId, allowed + 1);
+    }
   }
 
   return [...orderedReviews, ...orderedSteps, ...allowedNew];

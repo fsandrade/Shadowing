@@ -177,4 +177,14 @@ describe('buildSrsQueue', () => {
     expect(result.filter((id) => id.startsWith('a-'))).toEqual([]);
     expect(result.filter((id) => id.startsWith('b-'))).toHaveLength(2);
   });
+
+  it('shuffles new sentences across topics as one group when all topics is selected', () => {
+    const allTopics = ['a-1', 'a-2', 'a-3', 'b-1', 'b-2', 'b-3'].map((id) => ({
+      id, topicId: id.slice(0, 1), text: id,
+    }));
+
+    expect(ids(buildSrsQueue({ ...input, sentences: allTopics }))).toEqual([
+      'a-2', 'a-3', 'b-1', 'b-2', 'b-3', 'a-1',
+    ]);
+  });
 });
