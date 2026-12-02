@@ -13,10 +13,13 @@ import { DailyOverview } from './daily-overview';
 
 const CATALOG_DATA: Catalog = {
   loadedAt: '2026-08-06T00:00:00Z',
-  topics: [{ id: 'a', name: 'Everyday' }],
-  sentences: Array.from({ length: 12 }, (_, i) => ({
-    id: `c${i}`, topicId: 'a', text: `c${i}`,
-  })),
+  topics: [{ id: 'a', name: 'Everyday' }, { id: 'b', name: 'Travel' }],
+  sentences: [
+    ...Array.from({ length: 12 }, (_, i) => ({
+      id: `c${i}`, topicId: 'a', text: `c${i}`,
+    })),
+    { id: 'b0', topicId: 'b', text: 'b0' },
+  ],
 };
 
 function seed(withAttempts = true): void {
@@ -39,7 +42,7 @@ function seed(withAttempts = true): void {
     version: 4,
     sentences,
     days: {},
-    newByDay: { [localDay(new Date())]: ['c0', 'c1'] },
+    newByDay: { [localDay(new Date())]: ['c0', 'c1', 'b0'] },
     unlocks: {},
     scheduledAttempts: ratings.map((rating, i) => ({
       sentenceId: `c${6 + i}`,
@@ -76,6 +79,7 @@ function render() {
   return {
     fixture,
     root,
+    host: fixture.componentInstance,
     stat: (name: string) => root.querySelector(`[data-stat="${name}"]`)?.textContent?.trim(),
     settings: TestBed.inject(SettingsStore),
   };
@@ -96,8 +100,23 @@ describe('DailyOverview', () => {
     expect(stat('overdue')).toContain('overdue 1');
     expect(stat('learn')).toContain('Learn 2');
     expect(stat('relearn')).toContain('Relearn 1');
-    expect(stat('new-today')).toContain('New today 2 / 5 remaining');
+    expect(stat('new-today')).toContain('New today 2 / 5');
     expect(stat('workload')).toContain('Workload 5 / 20');
+  });
+
+  it('counts new sentences only for the selected topic', () => {
+    seed();
+    const { fixture, host, stat } = render();
+
+    expect(stat('new-today')).toContain('New today 2 / 5');
+
+    host.topic.set('b');
+    fixture.detectChanges();
+    expect(stat('new-today')).toContain('New today 1 / 5');
+
+    host.topic.set(null);
+    fixture.detectChanges();
+    expect(stat('new-today')).toContain('New today 3');
   });
 
   it('reports retention, mature sentences and lapses', () => {
@@ -124,7 +143,7 @@ describe('DailyOverview', () => {
     settings.setWorkloadThreshold(30);
     fixture.detectChanges();
 
-    expect(stat('new-today')).toContain('New today 2 / 3 remaining');
+    expect(stat('new-today')).toContain('New today 2 / 3');
     expect(stat('workload')).toContain('Workload 5 / 30');
   });
 });

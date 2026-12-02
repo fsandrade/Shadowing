@@ -4,7 +4,11 @@
   <span class="summary-stat" data-stat="overdue">(overdue {{ reviews().overdue }})</span>
   <span class="summary-stat" data-stat="learn">Learn {{ counts().learning }}</span>
   <span class="summary-stat" data-stat="relearn">Relearn {{ counts().relearning }}</span>
-  <span class="summary-stat" data-stat="new-today">New today {{ newToday() }} / {{ settings.dailyNewLimit() }} remaining</span>
+  @if (topicId() === null) {
+    <span class="summary-stat" data-stat="new-today">New today {{ newToday() }}</span>
+  } @else {
+    <span class="summary-stat" data-stat="new-today">New today {{ newToday() }} / {{ settings.dailyNewLimit() }}</span>
+  }
   <span class="summary-stat" data-stat="workload">Workload {{ workload() }} / {{ settings.workloadThreshold() }}</span>
 </div>
 <p class="overview-stats">
