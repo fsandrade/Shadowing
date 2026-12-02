@@ -119,7 +119,7 @@ describe('SettingsStore persistence', () => {
     expect(payload).toEqual({
       topicId: 'travel', source: 'catalog', rate: 1.6, slack: 1, voiceName: '',
       durationMin: 10, stt: true, typing: false, blur: false, repeat: false,
-      ...SRS_STORED_DEFAULTS,
+      ...SRS_STORED_DEFAULTS, srsPerTopicNewLimit: true,
     });
   });
 
@@ -214,6 +214,18 @@ describe('SettingsStore SRS configuration', () => {
 
   it('keeps a stored zero SRS value', () => {
     expect(setup({ srsDailyNewLimit: 0 }).store.dailyNewLimit()).toBe(0);
+  });
+
+  it('migrates the old default new limit to 20 once', () => {
+    const { store } = setup({ srsDailyNewLimit: 5 });
+    expect(store.dailyNewLimit()).toBe(20);
+    expect(store.srsConfig().dailyNewLimit).toBe(20);
+  });
+
+  it('keeps custom new limits during and after migration', () => {
+    expect(setup({ srsDailyNewLimit: 7 }).store.dailyNewLimit()).toBe(7);
+    expect(setup({ srsDailyNewLimit: 0 }).store.dailyNewLimit()).toBe(0);
+    expect(setup({ srsDailyNewLimit: 5, srsPerTopicNewLimit: true }).store.dailyNewLimit()).toBe(5);
   });
 
   it('ignores invalid setter values instead of persisting them', () => {

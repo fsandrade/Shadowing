@@ -100,7 +100,7 @@ describe('DailyOverview', () => {
     expect(stat('overdue')).toContain('overdue 1');
     expect(stat('learn')).toContain('Learn 2');
     expect(stat('relearn')).toContain('Relearn 1');
-    expect(stat('new-today')).toContain('New today 2 / 5');
+    expect(stat('new-today')).toContain('New today 2 / 20');
     expect(stat('workload')).toContain('Workload 5 / 20');
   });
 
@@ -108,11 +108,11 @@ describe('DailyOverview', () => {
     seed();
     const { fixture, host, stat } = render();
 
-    expect(stat('new-today')).toContain('New today 2 / 5');
+    expect(stat('new-today')).toContain('New today 2 / 20');
 
     host.topic.set('b');
     fixture.detectChanges();
-    expect(stat('new-today')).toContain('New today 1 / 5');
+    expect(stat('new-today')).toContain('New today 1 / 20');
 
     host.topic.set(null);
     fixture.detectChanges();

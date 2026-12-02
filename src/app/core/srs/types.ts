@@ -50,7 +50,7 @@ export interface SrsConfig {
 
 export const DEFAULT_SRS_CONFIG: SrsConfig = {
   initialUnlockedCount: 20,
-  dailyNewLimit: 5,
+  dailyNewLimit: 20,
   initialLearningMinutes: 10,
   secondLearningIntervalDays: 1,
   relearningMinutes: 10,

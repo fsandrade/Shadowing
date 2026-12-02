@@ -17,7 +17,7 @@
 <section class="drawer-section">
   <h3>Spaced repetition</h3>
   <p class="drawer-note">How sentences move through New, Learning, Review and Relearning.</p>
-  <label title="New sentences introduced on one day">Daily new sentences
+  <label title="New sentences introduced per topic on one day">Daily new sentences per topic
     <input type="number" id="srsDailyNewLimit" step="any"
       [value]="settings.dailyNewLimit()"
       (input)="settings.setDailyNewLimit(+$any($event.target).value)">

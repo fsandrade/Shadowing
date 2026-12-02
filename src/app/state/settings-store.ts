@@ -19,6 +19,7 @@ interface StoredSettings {
   blur?: unknown;
   repeat?: unknown;
   srsDailyNewLimit?: unknown;
+  srsPerTopicNewLimit?: unknown;
   srsWorkloadThreshold?: unknown;
   srsInitialLearningMinutes?: unknown;
   srsSecondLearningIntervalDays?: unknown;
@@ -38,6 +39,14 @@ function storedString(value: unknown): string | null {
 
 function storedNumber(value: unknown, fallback: number): number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : fallback;
+}
+
+const LEGACY_DAILY_NEW_LIMIT = 5;
+
+function storedDailyNewLimit(saved: StoredSettings): number {
+  const value = storedNumber(saved.srsDailyNewLimit, DEFAULT_SRS_CONFIG.dailyNewLimit);
+  if (saved.srsPerTopicNewLimit === true) { return value; }
+  return value === LEGACY_DAILY_NEW_LIMIT ? DEFAULT_SRS_CONFIG.dailyNewLimit : value;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -63,9 +72,7 @@ export class SettingsStore {
   readonly blur = signal(this.saved.blur === true);
   readonly repeatUntilFive = signal(this.saved.repeat === true);
 
-  readonly dailyNewLimit = signal(
-    storedNumber(this.saved.srsDailyNewLimit, DEFAULT_SRS_CONFIG.dailyNewLimit),
-  );
+  readonly dailyNewLimit = signal(storedDailyNewLimit(this.saved));
   readonly workloadThreshold = signal(
     storedNumber(this.saved.srsWorkloadThreshold, DEFAULT_SRS_CONFIG.workloadThreshold),
   );
@@ -133,6 +140,7 @@ export class SettingsStore {
         blur: this.blur(),
         repeat: this.repeatUntilFive(),
         srsDailyNewLimit: this.dailyNewLimit(),
+        srsPerTopicNewLimit: true,
         srsWorkloadThreshold: this.workloadThreshold(),
         srsInitialLearningMinutes: this.initialLearningMinutes(),
         srsSecondLearningIntervalDays: this.secondLearningIntervalDays(),

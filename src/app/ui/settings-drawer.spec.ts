@@ -78,7 +78,7 @@ interface SrsField {
 
 function srsFields(settings: SettingsStore): readonly SrsField[] {
   return [
-    { id: 'srsDailyNewLimit', label: 'Daily new sentences', read: () => settings.dailyNewLimit(), write: (v) => settings.setDailyNewLimit(v), changed: 3 },
+    { id: 'srsDailyNewLimit', label: 'Daily new sentences per topic', read: () => settings.dailyNewLimit(), write: (v) => settings.setDailyNewLimit(v), changed: 3 },
     { id: 'srsWorkloadThreshold', label: 'Review workload threshold', read: () => settings.workloadThreshold(), write: (v) => settings.setWorkloadThreshold(v), changed: 25 },
     { id: 'srsInitialLearningMinutes', label: 'Initial learning step (minutes)', read: () => settings.initialLearningMinutes(), write: (v) => settings.setInitialLearningMinutes(v), changed: 7 },
     { id: 'srsSecondLearningIntervalDays', label: 'Second learning step (days)', read: () => settings.secondLearningIntervalDays(), write: (v) => settings.setSecondLearningIntervalDays(v), changed: 2 },
