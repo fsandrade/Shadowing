@@ -458,7 +458,6 @@ describe('ActivityChooser practice panels', () => {
         totals: () => totals as ReturnType<HistoryService['totals']>,
         srsProgress: () => new Map(),
         unlocks: () => new Map(),
-        newToday: () => 0,
         newTodayIds: () => new Set<string>(),
       } as unknown as HistoryService,
     }]);

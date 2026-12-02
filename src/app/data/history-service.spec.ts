@@ -114,7 +114,6 @@ describe('HistoryService SRS progress', () => {
     expect(history.srsProgress().get('r1')).toMatchObject({ state: 'review', intervalDays: 21 });
     expect(history.unlocks().get('topic-a')?.unlockedSentenceIds).toEqual(['r1', 'l1']);
     expect(history.newTodayIds()).toEqual(new Set(['r1', 'l1']));
-    expect(history.newToday()).toBe(2);
   });
 
   it('computes retention, mature, workload and lapses from stored SRS data', () => {

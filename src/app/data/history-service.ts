@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { inject, Injectable, signal } from '@angular/core';
 import { localDay, streaks } from '../core/days';
 import type { SrsProgress, SrsStats, TopicUnlockProgress } from '../core/srs/types';
 import {
@@ -72,7 +72,6 @@ export class HistoryService {
   readonly srsProgress = signal<ReadonlyMap<string, SrsProgress>>(new Map());
   readonly unlocks = signal<ReadonlyMap<string, TopicUnlockProgress>>(new Map());
   readonly newTodayIds = signal<ReadonlySet<string>>(new Set());
-  readonly newToday = computed(() => this.newTodayIds().size);
 
   constructor() {
     this.refresh();

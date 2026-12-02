@@ -494,7 +494,14 @@ describe('PracticeStore SRS queue', () => {
     store.selectTopic('topic-a');
     expect(store.lines()).toHaveLength(5);
 
-    seedSrs({}, UNLOCKED, UNLOCKED.slice(0, 4));
+    const introduced = UNLOCKED.slice(0, 4);
+    seedSrs(
+      Object.fromEntries(introduced.map((id) => [
+        id, { state: 'learning', dueAt: NOW + 60_000 },
+      ])),
+      UNLOCKED,
+      introduced,
+    );
     history.refresh();
     store.selectTopic('topic-a');
     expect(store.lines()).toHaveLength(1);
@@ -510,6 +517,15 @@ describe('PracticeStore SRS queue', () => {
 
     store.selectTopic('topic-a');
     expect(store.lines()).toHaveLength(0);
+  });
+
+  it('applies the allowance to every topic when all topics is selected', () => {
+    seedTwoTopics(['a-0', 'a-1']);
+    const { store, settings } = setupSrs(TWO_TOPIC_CATALOG);
+    settings.setDailyNewLimit(5);
+
+    store.selectTopic(null);
+    expect(store.lines()).toHaveLength(8);
   });
 
   it('extra practice ignores the daily new allowance', () => {

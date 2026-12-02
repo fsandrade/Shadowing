@@ -26,10 +26,9 @@ export function buildSrsQueue(input: {
     }
     const record = progress.get(sentence.id);
     if (!record || record.state === 'new') {
-      freshByTopic.set(sentence.topicId, [
-        ...(freshByTopic.get(sentence.topicId) ?? []),
-        sentence,
-      ]);
+      const fresh = freshByTopic.get(sentence.topicId) ?? [];
+      fresh.push(sentence);
+      freshByTopic.set(sentence.topicId, fresh);
     } else if (record.dueAt <= now) {
       if (record.state === 'review') {
         reviews.push({ sentence, dueAt: record.dueAt });

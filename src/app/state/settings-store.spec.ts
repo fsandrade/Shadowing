@@ -222,6 +222,15 @@ describe('SettingsStore SRS configuration', () => {
     expect(store.srsConfig().dailyNewLimit).toBe(20);
   });
 
+  it('persists the migration marker so a reload keeps the new default', () => {
+    const { storage } = setup({ srsDailyNewLimit: 5 });
+    TestBed.tick();
+
+    const written = storage.read(SETTINGS_KEY) as Record<string, unknown>;
+    expect(written).toMatchObject({ srsDailyNewLimit: 20, srsPerTopicNewLimit: true });
+    expect(setup(written).store.dailyNewLimit()).toBe(20);
+  });
+
   it('keeps custom new limits during and after migration', () => {
     expect(setup({ srsDailyNewLimit: 7 }).store.dailyNewLimit()).toBe(7);
     expect(setup({ srsDailyNewLimit: 0 }).store.dailyNewLimit()).toBe(0);

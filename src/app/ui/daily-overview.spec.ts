@@ -116,7 +116,20 @@ describe('DailyOverview', () => {
 
     host.topic.set(null);
     fixture.detectChanges();
-    expect(stat('new-today')).toContain('New today 3');
+    expect(stat('new-today')).toBe('New today 3');
+  });
+
+  it('counts only today new sentences that are still in the catalog', () => {
+    seed();
+    const stored = JSON.parse(localStorage.getItem(PROGRESS_KEY)!);
+    stored.newByDay[localDay(new Date())].push('ghost');
+    localStorage.setItem(PROGRESS_KEY, JSON.stringify(stored));
+
+    const { fixture, host, stat } = render();
+    host.topic.set(null);
+    fixture.detectChanges();
+
+    expect(stat('new-today')).toBe('New today 3');
   });
 
   it('reports retention, mature sentences and lapses', () => {

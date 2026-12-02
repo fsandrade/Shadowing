@@ -30,9 +30,7 @@ export class DailyOverview {
   protected readonly counts = computed(() => this.practice.countsFor(this.topicId()));
   protected readonly newToday = computed(() => {
     const introduced = this.history.newTodayIds();
-    const topicId = this.topicId();
-    if (topicId === null) { return introduced.size; }
-    const ids = new Set(sentencesIn(this.catalog, topicId).map((s) => s.id));
+    const ids = new Set(sentencesIn(this.catalog, this.topicId()).map((s) => s.id));
     let count = 0;
     for (const id of introduced) {
       if (ids.has(id)) { count += 1; }

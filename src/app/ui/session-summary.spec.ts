@@ -164,7 +164,6 @@ describe('SessionSummary', () => {
           }),
           srsProgress: () => new Map(),
           unlocks: () => new Map(),
-          newToday: () => 0,
           newTodayIds: () => new Set<string>(),
         },
       },
