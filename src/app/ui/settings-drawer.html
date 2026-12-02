@@ -22,7 +22,7 @@
       [value]="settings.dailyNewLimit()"
       (input)="settings.setDailyNewLimit(+$any($event.target).value)">
   </label>
-  <label title="Due Reviews that block new sentences in the current scope">Review workload threshold
+  <label title="Due Reviews shown as today's workload (does not cap new sentences)">Review workload threshold
     <input type="number" id="srsWorkloadThreshold" step="any"
       [value]="settings.workloadThreshold()"
       (input)="settings.setWorkloadThreshold(+$any($event.target).value)">
