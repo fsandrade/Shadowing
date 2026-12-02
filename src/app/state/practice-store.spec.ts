@@ -32,6 +32,15 @@ const UNLOCKED = [
   's-24',
 ];
 
+const TWO_TOPIC_CATALOG: Catalog = {
+  loadedAt: '2026-11-30T00:00:00Z',
+  topics: [{ id: 'topic-a', name: 'A' }, { id: 'topic-b', name: 'B' }],
+  sentences: [
+    ...Array.from({ length: 10 }, (_, i) => ({ id: `a-${i}`, topicId: 'topic-a', text: `a ${i}` })),
+    ...Array.from({ length: 10 }, (_, i) => ({ id: `b-${i}`, topicId: 'topic-b', text: `b ${i}` })),
+  ],
+};
+
 const SRS_RECORDS: Record<string, Partial<StoredSentenceProgress>> = {
   's-00': { state: 'review', dueAt: NOW - 2 * 86_400_000, intervalDays: 10 },
   's-01': { state: 'review', dueAt: NOW - 86_400_000, intervalDays: 10 },
@@ -100,13 +109,13 @@ function seedSrs(
   localStorage.setItem(PROGRESS_KEY, JSON.stringify(data));
 }
 
-function setupSrs() {
+function setupSrs(catalog: Catalog = SRS_CATALOG) {
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     providers: [
       ...signedOutBackend(),
       { provide: SafeStorage, useValue: storedSettings() as unknown as SafeStorage },
-      { provide: CATALOG, useValue: SRS_CATALOG },
+      { provide: CATALOG, useValue: catalog },
       { provide: RANDOM, useValue: NO_SHUFFLE },
       { provide: Clock, useValue: { now: () => NOW } },
     ],
@@ -134,6 +143,31 @@ function seedUnlocks(idsByTopic: Record<string, readonly string[]>): void {
       topicId,
       { topicId, unlockedSentenceIds: [...ids], lastUnlockedAt: null },
     ])),
+    scheduledAttempts: [],
+    recentAttemptIds: [],
+  };
+  localStorage.setItem(PROGRESS_KEY, JSON.stringify(data));
+}
+
+function seedTwoTopics(introduced: readonly string[]): void {
+  const unlocks = Object.fromEntries(['topic-a', 'topic-b'].map((topicId) => [
+    topicId,
+    {
+      topicId,
+      unlockedSentenceIds: TWO_TOPIC_CATALOG.sentences
+        .filter((s) => s.topicId === topicId)
+        .map((s) => s.id),
+      lastUnlockedAt: null,
+    },
+  ]));
+  const data: StoredProgressV4 = {
+    version: 4,
+    sentences: Object.fromEntries(introduced.map((id) => [
+      id, srsRecord(id, { state: 'learning', dueAt: NOW + 60_000 }),
+    ])),
+    days: {},
+    newByDay: { [localDay(new Date())]: [...introduced] },
+    unlocks,
     scheduledAttempts: [],
     recentAttemptIds: [],
   };
@@ -455,7 +489,8 @@ describe('PracticeStore SRS queue', () => {
 
   it('reduces the daily new allowance by newToday', () => {
     seedSrs({});
-    const { store, history } = setupSrs();
+    const { store, history, settings } = setupSrs();
+    settings.setDailyNewLimit(5);
     store.selectTopic('topic-a');
     expect(store.lines()).toHaveLength(5);
 
@@ -463,6 +498,18 @@ describe('PracticeStore SRS queue', () => {
     history.refresh();
     store.selectTopic('topic-a');
     expect(store.lines()).toHaveLength(1);
+  });
+
+  it('keeps a full allowance for a topic with no new sentences today', () => {
+    seedTwoTopics(['a-0', 'a-1', 'a-2', 'a-3', 'a-4']);
+    const { store, settings } = setupSrs(TWO_TOPIC_CATALOG);
+    settings.setDailyNewLimit(5);
+
+    store.selectTopic('topic-b');
+    expect(store.lines()).toHaveLength(5);
+
+    store.selectTopic('topic-a');
+    expect(store.lines()).toHaveLength(0);
   });
 
   it('extra practice ignores the daily new allowance', () => {

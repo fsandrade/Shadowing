@@ -151,7 +151,7 @@ export class PracticeStore {
       now: this.clock.now(),
       config: this.settings.srsConfig(),
       rng,
-      newIntroducedToday: this.history.newToday(),
+      newIntroducedToday: this.history.newTodayIds(),
     });
   }
 

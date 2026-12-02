@@ -52,7 +52,7 @@ const input = {
   now,
   config: DEFAULT_SRS_CONFIG,
   rng: () => 0,
-  newIntroducedToday: 0,
+  newIntroducedToday: new Set<string>(),
 };
 
 describe('buildSrsQueue', () => {
@@ -63,18 +63,34 @@ describe('buildSrsQueue', () => {
   });
 
   it('excludes future reviews and caps new by the daily limit', () => {
-    const result = buildSrsQueue({ ...input, newIntroducedToday: 4 });
+    const result = buildSrsQueue({
+      ...input,
+      sentences: [...input.sentences, sentence('already-introduced')],
+      progress: new Map([
+        ...input.progress,
+        ['already-introduced', progressWith({
+          sentenceId: 'already-introduced', state: 'learning', dueAt: now + day,
+        })],
+      ]),
+      config: { ...DEFAULT_SRS_CONFIG, dailyNewLimit: 2 },
+      newIntroducedToday: new Set(['already-introduced']),
+    });
+
     expect(ids(result)).not.toContain('future-review');
     expect(result.filter((s) => s.id.startsWith('new-'))).toHaveLength(1);
   });
 
   it('shuffles all new sentences before applying the daily cap', () => {
     const fresh = ['new-a', 'new-b', 'new-c', 'new-d', 'new-e'].map(sentence);
+    const introduced = ['old-a', 'old-b', 'old-c'].map(sentence);
     const selected = ids(buildSrsQueue({
       ...input,
-      sentences: fresh,
-      progress: new Map(),
-      newIntroducedToday: 3,
+      sentences: [...fresh, ...introduced],
+      progress: new Map(introduced.map((s) => [
+        s.id, progressWith({ sentenceId: s.id, state: 'learning', dueAt: now + day }),
+      ])),
+      config: { ...DEFAULT_SRS_CONFIG, dailyNewLimit: 5 },
+      newIntroducedToday: new Set(introduced.map((s) => s.id)),
     }));
 
     expect(selected).not.toContain('new-a');
@@ -122,17 +138,43 @@ describe('buildSrsQueue', () => {
       .toEqual(['step-b', 'step-a', 'step-c']);
   });
 
-  it('suppresses new only when in-scope due reviews exceed the threshold', () => {
-    const reviews = Array.from({ length: DEFAULT_SRS_CONFIG.workloadThreshold }, (_, i) => sentence(`r-${i}`));
+  it('keeps new sentences when due reviews exceed the workload threshold', () => {
+    const reviews = Array.from(
+      { length: DEFAULT_SRS_CONFIG.workloadThreshold + 1 },
+      (_, i) => sentence(`r-${i}`),
+    );
     const workload = new Map(reviews.map((s) => [
       s.id, progressWith({ sentenceId: s.id, dueAt: now - day }),
     ]));
-    const withNew = [...reviews, sentence('new-a')];
 
-    expect(ids(buildSrsQueue({ ...input, sentences: withNew, progress: workload }))).toContain('new-a');
+    const result = buildSrsQueue({
+      ...input,
+      sentences: [...reviews, sentence('new-a')],
+      progress: workload,
+    });
 
-    workload.set('r-over', progressWith({ sentenceId: 'r-over', dueAt: now - day }));
-    expect(ids(buildSrsQueue({ ...input, sentences: [...withNew, sentence('r-over')], progress: workload })))
-      .not.toContain('new-a');
+    expect(ids(result)).toContain('new-a');
+  });
+
+  it('gives every topic its own new allowance', () => {
+    const config = { ...DEFAULT_SRS_CONFIG, dailyNewLimit: 2 };
+    const twoTopics = ['a-1', 'a-2', 'a-3', 'b-1', 'b-2'].map((id) => ({
+      id, topicId: id.slice(0, 1), text: id,
+    }));
+    const progress = new Map<string, SrsProgress>([
+      ['a-1', progressWith({ sentenceId: 'a-1', state: 'learning', dueAt: now + day })],
+      ['a-2', progressWith({ sentenceId: 'a-2', state: 'learning', dueAt: now + day })],
+    ]);
+
+    const result = ids(buildSrsQueue({
+      ...input,
+      sentences: twoTopics,
+      progress,
+      config,
+      newIntroducedToday: new Set(['a-1', 'a-2']),
+    }));
+
+    expect(result.filter((id) => id.startsWith('a-'))).toEqual([]);
+    expect(result.filter((id) => id.startsWith('b-'))).toHaveLength(2);
   });
 });

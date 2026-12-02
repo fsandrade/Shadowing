@@ -9,17 +9,27 @@ export function buildSrsQueue(input: {
   now: number;
   config: SrsConfig;
   rng: Rng;
-  newIntroducedToday: number;
+  newIntroducedToday: ReadonlySet<string>;
 }): readonly Sentence[] {
   const { sentences, progress, now, config, rng, newIntroducedToday } = input;
   const reviews: Array<{ sentence: Sentence; dueAt: number }> = [];
   const steps: Array<{ sentence: Sentence; progress: SrsProgress }> = [];
-  const fresh: Sentence[] = [];
+  const freshByTopic = new Map<string, Sentence[]>();
+  const introducedByTopic = new Map<string, number>();
 
   for (const sentence of sentences) {
+    if (newIntroducedToday.has(sentence.id)) {
+      introducedByTopic.set(
+        sentence.topicId,
+        (introducedByTopic.get(sentence.topicId) ?? 0) + 1,
+      );
+    }
     const record = progress.get(sentence.id);
     if (!record || record.state === 'new') {
-      fresh.push(sentence);
+      freshByTopic.set(sentence.topicId, [
+        ...(freshByTopic.get(sentence.topicId) ?? []),
+        sentence,
+      ]);
     } else if (record.dueAt <= now) {
       if (record.state === 'review') {
         reviews.push({ sentence, dueAt: record.dueAt });
@@ -43,10 +53,12 @@ export function buildSrsQueue(input: {
       || a.sentence.id.localeCompare(b.sentence.id))
     .map(({ sentence }) => sentence);
 
-  const newLimit = Math.max(0, config.dailyNewLimit - newIntroducedToday);
-  const allowedNew = reviews.length > config.workloadThreshold
-    ? []
-    : shuffle(fresh, rng).slice(0, newLimit);
+  const allowedNew: Sentence[] = [];
+  for (const [topicId, fresh] of freshByTopic) {
+    const introduced = introducedByTopic.get(topicId) ?? 0;
+    const newLimit = Math.max(0, config.dailyNewLimit - introduced);
+    allowedNew.push(...shuffle(fresh, rng).slice(0, newLimit));
+  }
 
   return [...orderedReviews, ...orderedSteps, ...allowedNew];
 }
