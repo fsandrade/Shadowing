@@ -25,6 +25,7 @@ const MILLION = 1_000_000;
 const GROUP_SEPARATOR = '[.,\u00a0\u202f]';
 const GROUPED_DIGITS = new RegExp(`\\b\\d{1,3}(?:${GROUP_SEPARATOR}\\d{3})+\\b`, 'g');
 const GROUP_SEPARATORS = new RegExp(GROUP_SEPARATOR, 'g');
+const CLOCK_TIME = /\b([01]?\d|2[0-3]):([0-5]\d)(?:\s*[ap]\.?m\.?)?(?!\w)/gi;
 
 function underHundred(n: number): string[] {
   if (n < 20) { return [SMALL[n]]; }
@@ -71,8 +72,21 @@ export function joinDigitGroups(text: string): string {
     .replace(GROUPED_DIGITS, (group) => group.replace(GROUP_SEPARATORS, ''));
 }
 
+function spokenClockTime(hoursText: string, minutesText: string): string {
+  const hours = Number(hoursText);
+  const minutes = Number(minutesText);
+  const dialHours = ((hours + 11) % 12) + 1;
+  const spokenHours = cardinalWords(dialHours).join(' ');
+  const spokenMinutes = minutes === 0
+    ? "o'clock"
+    : `${minutes < 10 ? 'oh ' : ''}${cardinalWords(minutes).join(' ')}`;
+  return ` ${spokenHours} ${spokenMinutes} `;
+}
+
 export function spellNumbers(text: string): string {
   return joinDigitGroups(text)
+    .replace(CLOCK_TIME, (_match, hours: string, minutes: string) =>
+      spokenClockTime(hours, minutes))
     .replace(/(\d+)(?:st|nd|rd|th)\b/gi, (_, digits: string) =>
       ` ${ordinalWords(Number(digits)).join(' ')} `)
     .replace(/\d+/g, (digits) => ` ${cardinalWords(Number(digits)).join(' ')} `);

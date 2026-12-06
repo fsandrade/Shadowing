@@ -58,29 +58,57 @@ describe('ordinalWords', () => {
   });
 });
 
+const spell = (text: string) => spellNumbers(text).trim().replace(/\s+/g, ' ');
+
 describe('spellNumbers', () => {
   it('turns an ordinal digit form into words', () => {
-    expect(spellNumbers('1st on the agenda').trim().replace(/\s+/g, ' '))
-      .toBe('first on the agenda');
+    expect(spell('1st on the agenda')).toBe('first on the agenda');
   });
 
   it('turns a cardinal digit form into words', () => {
-    expect(spellNumbers('I have 3 tickets').trim().replace(/\s+/g, ' '))
-      .toBe('I have three tickets');
+    expect(spell('I have 3 tickets')).toBe('I have three tickets');
   });
 
   it('separates digits that are glued to letters', () => {
-    expect(spellNumbers('the Q3 roadmap').trim().replace(/\s+/g, ' '))
-      .toBe('the Q three roadmap');
+    expect(spell('the Q3 roadmap')).toBe('the Q three roadmap');
   });
 
   it('handles several numbers in one sentence', () => {
-    expect(spellNumbers('2 of the 21st slides').trim().replace(/\s+/g, ' '))
-      .toBe('two of the twenty first slides');
+    expect(spell('2 of the 21st slides')).toBe('two of the twenty first slides');
   });
 
   it('leaves text without numbers alone', () => {
-    expect(spellNumbers('no numbers here')).toBe('no numbers here');
+    expect(spell('no numbers here')).toBe('no numbers here');
+  });
+
+  it('turns a clock time into the words people say', () => {
+    expect(spell('meet at 1:00')).toBe("meet at one o'clock");
+    expect(spell('meet at 3:00')).toBe("meet at three o'clock");
+    expect(spell('meet at 12:00')).toBe("meet at twelve o'clock");
+    expect(spell('meet at 6:30')).toBe('meet at six thirty');
+    expect(spell('meet at 3:05')).toBe('meet at three oh five');
+    expect(spell('meet at 09:30')).toBe('meet at nine thirty');
+    expect(spell('meet at 10:15')).toBe('meet at ten fifteen');
+  });
+
+  it('speaks afternoon and evening hours on the twelve-hour dial', () => {
+    expect(spell('meet at 13:00')).toBe("meet at one o'clock");
+    expect(spell('meet at 17:30')).toBe('meet at five thirty');
+    expect(spell('meet at 19:00')).toBe("meet at seven o'clock");
+    expect(spell('meet at 0:30')).toBe('meet at twelve thirty');
+  });
+
+  it('drops a meridiem written with the clock time', () => {
+    expect(spell('meet at 3:00pm')).toBe("meet at three o'clock");
+    expect(spell('meet at 3:00 PM')).toBe("meet at three o'clock");
+    expect(spell('meet at 3:00 p.m.')).toBe("meet at three o'clock");
+    expect(spell('meet at 12:00 AM')).toBe("meet at twelve o'clock");
+  });
+
+  it('leaves numbers that only look like clock times spelled as numbers', () => {
+    expect(spell('rating 3:60')).toBe('rating three : sixty');
+    expect(spell('code 1:000')).toBe('code one : zero');
+    expect(spell('time 24:00')).toBe('time twenty four : zero');
   });
 });
 

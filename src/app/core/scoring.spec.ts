@@ -85,6 +85,36 @@ describe('scoring around recognizer formatting', () => {
     expect(starsFor('It costs three fifty', 'It costs 3.50')).toBe(5);
   });
 
+  it("scores a clock hour written as a time the same as o'clock", () => {
+    const base = "I'm starving—let's grab lunch before the one o'clock.";
+    const heard = "I'm starving. Let's grab lunch before the 1:00.";
+    expect(starsFor(base, heard)).toBe(5);
+    expect(soundsComplete(base, heard)).toBe(true);
+  });
+
+  it('scores a clock time written either way the same', () => {
+    expect(starsFor("The train leaves at eight o'clock.", 'The train leaves at 8:00.')).toBe(5);
+    expect(starsFor('The train leaves at 8:00.', "The train leaves at eight o'clock.")).toBe(5);
+    expect(starsFor("The train leaves at eight o'clock.", "The train leaves at 8 o'clock.")).toBe(5);
+  });
+
+  it('scores minutes with a leading zero the way they are spoken', () => {
+    expect(starsFor('The alarm goes off at three oh five.', 'The alarm goes off at 3:05.')).toBe(5);
+  });
+
+  it('scores a clock time written with a meridiem the same', () => {
+    const base = "My flight is at three o'clock in the afternoon.";
+    expect(starsFor(base, 'My flight is at 3:00 PM in the afternoon.')).toBe(5);
+    expect(starsFor(base, 'My flight is at 3:00PM in the afternoon.')).toBe(5);
+    expect(starsFor(base, 'My flight is at 3:00pm in the afternoon.')).toBe(5);
+    expect(starsFor(base, 'My flight is at 3:00 p.m. in the afternoon.')).toBe(5);
+    expect(soundsComplete(base, 'My flight is at 3:00PM in the afternoon.')).toBe(true);
+  });
+
+  it('scores a twenty-four-hour time as the twelve-hour time people say', () => {
+    expect(starsFor("The train leaves at five o'clock.", 'The train leaves at 17:00.')).toBe(5);
+  });
+
   it('rejoins a compound the recognizer split', () => {
     expect(starsFor('Check the roadmap today', 'Check the road map today')).toBe(5);
     expect(starsFor('Send me the whiteboard photo', 'Send me the white board photo')).toBe(5);
