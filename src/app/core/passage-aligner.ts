@@ -79,18 +79,52 @@ export function followPassage(
     let hit = target[cursor].indexOf(token, offset);
     if (hit >= offset + FOLLOW_WINDOW) { hit = -1; }
 
+    // The token may match a future sentence (lookahead jump). Record it there
+    // for scoring, but do not move the highlight cursor: the highlight must
+    // stay on the sentence being read until it is finished.
+    let matchedCursor = cursor;
     if (hit < 0) {
       for (let jump = 1; jump <= MAX_JUMP && cursor + jump < target.length; jump++) {
         const at = target[cursor + jump].indexOf(token);
-        if (at >= 0) { cursor += jump; offset = at; hit = at; break; }
+        if (at >= 0) {
+          furthest = Math.max(furthest, cursor + jump);
+          matchedCursor = cursor + jump;
+          hit = at;
+          break;
+        }
       }
     }
     if (hit < 0) { continue; }
 
-    matched.set(cursor, [...(matched.get(cursor) ?? []), token]);
-    offset = hit + 1;
-    furthest = Math.max(furthest, cursor);
-    if (offset >= target[cursor].length) { cursor += 1; offset = 0; }
+    matched.set(matchedCursor, [...(matched.get(matchedCursor) ?? []), token]);
+    if (matchedCursor === cursor) {
+      offset = hit + 1;
+      if (offset >= target[cursor].length) { cursor += 1; offset = 0; }
+    }
+    furthest = Math.max(furthest, matchedCursor);
+  }
+
+  // Keep the highlight on the sentence being read:
+  // - skip empty (non-speakable) lines;
+  // - advance past fully-read sentences;
+  // - if the current sentence has no matches yet but the user has already
+  //   reached a later sentence (a jump), follow them there once, then stop
+  //   at the sentence they are reading.
+  while (cursor < target.length) {
+    const currentTarget = target[cursor];
+    if (currentTarget.length === 0) { cursor += 1; offset = 0; continue; }
+    const currentMatched = matched.get(cursor) ?? [];
+    if (currentMatched.length >= currentTarget.length) {
+      cursor += 1;
+      offset = 0;
+      continue;
+    }
+    if (currentMatched.length === 0 && furthest > cursor) {
+      cursor = furthest;
+      offset = 0;
+      continue;
+    }
+    break;
   }
 
   return { cursor, offset, furthest, heard, matched };

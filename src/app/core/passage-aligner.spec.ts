@@ -54,6 +54,28 @@ describe('followPassage', () => {
     expect(p.furthest).toBe(3);
   });
 
+  it('does not move the highlight mid-sentence on a lookahead jump', () => {
+    // 'seven' matches sentence 3 while sentence 1 is still being read. The
+    // highlight stays on sentence 1 until it is finished, then follows the
+    // user to sentence 3.
+    const p = read('one two seven three four five six');
+    expect(p.cursor).toBe(2);
+    expect(p.matched.get(0)).toEqual(['one', 'two', 'three']);
+    expect(p.matched.get(1)).toEqual(['four', 'five', 'six']);
+    expect(p.matched.get(2)).toEqual(['seven']);
+    expect(p.furthest).toBe(2);
+  });
+
+  it('follows the user to a jumped sentence once it is reached', () => {
+    // Jumping from sentence 1 straight to sentence 3 moves the highlight to
+    // sentence 3 (the sentence being read), keeping the flow active.
+    const p = read('one two three seven');
+    expect(p.cursor).toBe(2);
+    expect(p.matched.get(0)).toEqual(['one', 'two', 'three']);
+    expect(p.matched.get(2)).toEqual(['seven']);
+    expect(p.furthest).toBe(2);
+  });
+
   it('does not move on silence', () => {
     const p = read('');
     expect(p.cursor).toBe(0);
