@@ -1,4 +1,4 @@
-export type PracticeKind = 'speaking' | 'dictation';
+export type PracticeKind = 'speaking' | 'dictation' | 'reading';
 
 export type PracticeSource = 'catalog' | 'custom';
 
@@ -21,6 +21,12 @@ export const KINDS: readonly Kind[] = [
     name: 'Dictation',
     blurb: 'Listen, type what you hear, and check it word by word.',
     needsMicrophone: false,
+  },
+  {
+    id: 'reading',
+    name: 'Reading',
+    blurb: 'Read a whole passage out loud; the app follows along.',
+    needsMicrophone: true,
   },
 ];
 

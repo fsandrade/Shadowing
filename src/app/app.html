@@ -17,6 +17,9 @@
     @case ('summary') {
       <main appSessionSummary class="full"></main>
     }
+    @case ('reading') {
+      <main appReading class="full"></main>
+    }
     @default {
       @if (flow.kind() === 'dictation') {
         <main appDictation class="full"></main>

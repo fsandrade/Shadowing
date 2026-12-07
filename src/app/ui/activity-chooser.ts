@@ -88,6 +88,10 @@ export class ActivityChooser {
 
   protected choose(kind: Kind): void {
     if (this.unavailable(kind)) { return; }
+    if (kind.id === 'reading') {
+      this.flow.startReading();
+      return;
+    }
     this.kind.set(kind);
     this.source.set('catalog');
     this.focusTopics = true;

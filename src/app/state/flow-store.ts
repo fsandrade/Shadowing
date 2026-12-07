@@ -9,7 +9,7 @@ import { PracticeStore } from './practice-store';
 import { SessionTimerStore } from './session-timer-store';
 import { SettingsStore } from './settings-store';
 
-export type Screen = 'chooser' | 'practice' | 'dictation' | 'summary';
+export type Screen = 'chooser' | 'practice' | 'dictation' | 'reading' | 'summary';
 
 export interface SessionResult {
   readonly kind: PracticeKind;
@@ -54,7 +54,11 @@ export class FlowStore {
   readonly screen = computed<Screen>(() => {
     if (this.finished()) { return 'summary'; }
     if (!this.running()) { return 'chooser'; }
-    return this.running()!.kind === 'dictation' ? 'dictation' : 'practice';
+    switch (this.running()!.kind) {
+      case 'reading': return 'reading';
+      case 'dictation': return 'dictation';
+      default: return 'practice';
+    }
   });
 
   async start(
@@ -116,9 +120,18 @@ export class FlowStore {
     this.running.set({ kind, source, topicId, minutes });
   }
 
+  startReading(): void {
+    this.coordinator.abandonAll();
+    this.validation.reset();
+    this.practice.extraPractice.set(false);
+    this.finished.set(null);
+    this.running.set({ kind: 'reading', source: 'custom', topicId: null, minutes: 0 });
+  }
+
   finish(): void {
     const session = this.running();
     if (!session) { return; }
+    if (session.kind === 'reading') { return; }
 
     this.coordinator.flushAll();
     const tally = this.timer.finish();

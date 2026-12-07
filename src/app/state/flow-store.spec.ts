@@ -124,6 +124,23 @@ describe('FlowStore screens', () => {
     expect(flow.screen()).toBe('dictation');
     expect(flow.kind()).toBe('dictation');
   });
+
+  it('opens the reading screen without starting a timed session', () => {
+    const { flow, settings } = setup();
+    const minutes = settings.durationMin();
+
+    flow.startReading();
+    expect(flow.screen()).toBe('reading');
+    expect(flow.kind()).toBe('reading');
+    expect(settings.durationMin()).toBe(minutes);
+
+    flow.finish();
+    expect(flow.screen()).toBe('reading');
+    expect(flow.result()).toBeNull();
+
+    flow.backToChooser();
+    expect(flow.screen()).toBe('chooser');
+  });
 });
 
 describe('FlowStore starting a session', () => {
