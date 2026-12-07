@@ -107,9 +107,9 @@ export function followPassage(
   // Keep the highlight on the sentence being read:
   // - skip empty (non-speakable) lines;
   // - advance past fully-read sentences;
-  // - if the current sentence has no matches yet but the user has already
-  //   reached a later sentence (a jump), follow them there once, then stop
-  //   at the sentence they are reading.
+  // - if the current sentence has NO matches at all but the user has
+  //   already reached a later sentence, follow them there so the highlight
+  //   does not get stuck on a sentence the user skipped entirely.
   while (cursor < target.length) {
     const currentTarget = target[cursor];
     if (currentTarget.length === 0) { cursor += 1; offset = 0; continue; }
@@ -119,6 +119,9 @@ export function followPassage(
       offset = 0;
       continue;
     }
+    // Only follow the user to a later sentence when the current sentence
+    // has zero matches — this means they clearly skipped it, not just a
+    // single lookahead word while still reading the current one.
     if (currentMatched.length === 0 && furthest > cursor) {
       cursor = furthest;
       offset = 0;
