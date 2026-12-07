@@ -1,0 +1,59 @@
+@if (reading.phase() === 'editing') {
+  <section class="reading-editor">
+    <label for="readingText">Paste a passage</label>
+    <textarea id="readingText" class="custom-input" [attr.maxlength]="LIMIT"
+      [value]="reading.draft()" (input)="onInput($any($event.target).value)"></textarea>
+    <div class="custom-actions">
+      <button type="button" id="readingStart" [disabled]="!reading.canStart()" (click)="start()">Start</button>
+      <button type="button" id="readingBack" (click)="back()">Back</button>
+      <span class="reading-count">{{ remaining() }} characters left</span>
+    </div>
+    <p id="readingCount" class="reading-count">{{ reading.lines().length }} sentence{{ reading.lines().length === 1 ? '' : 's' }}</p>
+    @if (reading.message(); as message) {
+      <p class="reading-message">{{ message }}</p>
+    }
+  </section>
+} @else {
+  @if (reading.phase() !== 'reviewing') {
+    <div class="reading-controls">
+      @if (reading.phase() === 'recording') {
+        <button type="button" id="readingStop" (click)="stop()">Stop</button>
+      } @else {
+        <span class="reading-status">Scoring…</span>
+      }
+      <button type="button" id="readingBack" (click)="back()">Back</button>
+      <span class="reading-status">Listening… {{ tail() }}</span>
+    </div>
+  }
+
+  <div class="reading-lines">
+    @for (line of reading.lines(); track $index) {
+      <p [class.current]="reading.phase() !== 'reviewing' && $index === reading.progress().cursor"
+         [class.read]="$index < reading.progress().cursor"
+         [class.not-read]="reading.phase() === 'reviewing' && !sentenceRead($index)">
+        {{ line }}
+        @if (reading.phase() === 'reviewing') {
+          @if (!sentenceRead($index)) {
+            <span class="unread-label">not read</span>
+          } @else if (sentenceStars($index) === 0) {
+            <span class="missed-label">missed</span>
+          } @else if (sentenceStars($index) === null) {
+            <span class="unread-label">unscored</span>
+          } @else {
+            <span class="stars">{{ starsText($index) }}</span>
+          }
+        }
+      </p>
+    }
+  </div>
+
+  @if (reading.phase() === 'reviewing') {
+    <div class="reading-summary">
+      <span>{{ reading.result()?.average?.toFixed(1) ?? '—' }}★</span>
+      <span>{{ reading.result()?.reached }} of {{ reading.result()?.total }} sentences</span>
+      <button type="button" id="readingAgain" (click)="readAgain()">Read again</button>
+      <button type="button" id="readingNew" (click)="newText()">New text</button>
+      <button type="button" id="readingBack" (click)="back()">Back</button>
+    </div>
+  }
+}
