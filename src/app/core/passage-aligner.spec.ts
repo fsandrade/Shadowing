@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createPassageProgress, followPassage } from './passage-aligner';
+import { createPassageProgress, followPassage, readPassage } from './passage-aligner';
 
 const LINES = ['one two three.', 'four five six.', 'seven eight nine.'];
 
@@ -74,5 +74,57 @@ describe('followPassage', () => {
       p = followPassage(p, lines, lines.slice(0, i + 10).join(' '), true);
     }
     expect(p.cursor).toBe(1000);
+  });
+});
+
+describe('readPassage', () => {
+  it('scores every reached sentence and ignores the unread tail', () => {
+    const p = read('one two three four five six');
+    const result = readPassage(LINES, p);
+    expect(result.sentences.map((s) => s.stars)).toEqual([5, 5, null]);
+    expect(result.sentences.map((s) => s.read)).toEqual([true, true, false]);
+    expect(result.reached).toBe(2);
+    expect(result.total).toBe(3);
+    expect(result.average).toBe(5);
+  });
+
+  it('gives a skipped sentence in the middle zero stars', () => {
+    const p = read('one two three seven eight nine');
+    const result = readPassage(LINES, p);
+    expect(result.sentences.map((s) => s.stars)).toEqual([5, 0, 5]);
+    expect(result.average).toBe(3.3);
+  });
+
+  it('does not reward words the recogniser inserted', () => {
+    const p = read('hello one two three');
+    expect(readPassage(LINES, p).sentences[0].stars).toBe(5);
+  });
+
+  it('penalises a missing word', () => {
+    const p = read('one three');
+    const stars = readPassage(['one two three four.'], p).sentences[0].stars;
+    expect(stars).not.toBe(5);
+    expect(stars).toBeGreaterThanOrEqual(0);
+  });
+
+  it('returns no average when nothing was read', () => {
+    const result = readPassage(LINES, createPassageProgress());
+    expect(result.reached).toBe(0);
+    expect(result.average).toBeNull();
+    expect(result.sentences.every((s) => !s.read && s.stars === null)).toBe(true);
+  });
+
+  it('steps over consecutive unscorable sentences without locking', () => {
+    const lines = [
+      'one two three.',
+      'Привет мир.',
+      'И это тоже.',
+      'seven eight nine.',
+    ];
+    const result = readPassage(lines, read('one two three seven eight nine', true, lines));
+    expect(result.sentences[1].stars).toBeNull();
+    expect(result.sentences[2].stars).toBeNull();
+    expect(result.sentences[3].stars).toBe(5);
+    expect(result.average).toBe(5);
   });
 });
