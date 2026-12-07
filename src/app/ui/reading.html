@@ -29,7 +29,7 @@
   <div class="reading-lines">
     @for (line of reading.lines(); track $index) {
       <p [class.current]="reading.phase() !== 'reviewing' && $index === reading.progress().cursor"
-         [class.read]="$index < reading.progress().cursor"
+         [class.read]="reading.phase() !== 'reviewing' && $index < reading.progress().cursor"
          [class.not-read]="reading.phase() === 'reviewing' && !sentenceRead($index)">
         {{ line }}
         @if (reading.phase() === 'reviewing') {

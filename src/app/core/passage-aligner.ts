@@ -110,7 +110,7 @@ export function readPassage(
       return { index, text, stars: null, read: true };
     }
     const matched = progress.matched.get(index) ?? [];
-    const stars = matched.length ? (starsFor(text, matched.join(' ')) ?? 0) : 0;
+    const stars = matched.length ? starsFor(text, matched.join(' ')) : 0;
     return { index, text, stars, read: true };
   });
   const scored = sentences.filter((s) => s.stars !== null);
