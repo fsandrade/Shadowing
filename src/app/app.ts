@@ -11,6 +11,7 @@ import { Dictation } from './ui/dictation';
 import { HeaderBar } from './ui/header-bar';
 import { HelpModal } from './ui/help-modal';
 import { Practice } from './ui/practice';
+import { Reading } from './ui/reading';
 import { SessionSummary } from './ui/session-summary';
 import { SettingsDrawer } from './ui/settings-drawer';
 import { Shortcuts } from './ui/shortcuts';
@@ -18,7 +19,7 @@ import { Shortcuts } from './ui/shortcuts';
 @Component({
   selector: 'app-root',
   imports: [
-    HeaderBar, BannerView, ActivityChooser, Practice, Dictation, SessionSummary,
+    HeaderBar, BannerView, ActivityChooser, Practice, Dictation, Reading, SessionSummary,
     Shortcuts, EdgeTip, HelpModal, SettingsDrawer,
   ],
   templateUrl: './app.html',

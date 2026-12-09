@@ -66,7 +66,7 @@ describe('HelpModal content', () => {
     for (const gone of ['rate me', 'Shuffle', 'Spelling']) {
       expect(text, `help should not name the removed ${gone} control`).not.toContain(gone);
     }
-    for (const term of ['Speaking', 'Dictation', 'Topic', 'My text']) {
+    for (const term of ['Speaking', 'Dictation', 'Reading', 'Topic', 'My text']) {
       expect(text, `help should describe ${term}`).toContain(term);
     }
   });

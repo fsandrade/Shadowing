@@ -139,9 +139,10 @@ test('the chooser offers every activity, every topic and four durations', async 
   installFakeAudio(page);
   await gotoApp(page, { activity: null });
 
-  await expect(page.locator('.activity-card')).toHaveCount(2);
+  await expect(page.locator('.activity-card')).toHaveCount(3);
   await expect(page.locator('#startActivity')).toBeDisabled();
   await expect(page.locator('#decks')).toHaveCount(0);
+  await expect(page.locator('[data-kind-id="reading"]')).toBeVisible();
 
   await page.locator('[data-kind-id="speaking"]').click();
 

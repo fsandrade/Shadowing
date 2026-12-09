@@ -131,15 +131,16 @@ function render(extra: unknown[] = []) {
 }
 
 describe('ActivityChooser', () => {
-  it('offers exactly the two practice kinds', () => {
+  it('offers exactly the three practice kinds', () => {
     const { cards } = render();
-    expect(cards().map((c) => c.dataset['kindId'])).toEqual(['speaking', 'dictation']);
+    expect(cards().map((c) => c.dataset['kindId'])).toEqual(['speaking', 'dictation', 'reading']);
   });
 
   it('explains each kind in one line', () => {
     const { cards } = render();
     expect(cards()[0].textContent).toMatch(/Say each sentence out loud/i);
     expect(cards()[1].textContent).toMatch(/Listen, type what you hear/i);
+    expect(cards()[2].textContent).toMatch(/Read a whole passage out loud/i);
   });
 
   it('does not suggest anything yet, and cannot start until a kind is picked', () => {
@@ -218,7 +219,7 @@ describe('ActivityChooser', () => {
     expect(start().title).toBe('Start this activity');
   });
 
-  it('keeps both cards enabled here, since the browser can transcribe speech', () => {
+  it('keeps every card enabled here, since the browser can transcribe speech', () => {
     const { cards } = render();
     expect(cards().some((c) => c.disabled)).toBe(false);
   });
@@ -315,6 +316,13 @@ describe('ActivityChooser', () => {
     expect(flow.screen()).toBe('dictation');
     expect(flow.kind()).toBe('dictation');
     expect(settings.topicId()).toBeNull();
+  });
+
+  it('opens the reading screen straight from the card', () => {
+    const { fixture, cards, flow } = render();
+    cards()[2].click();
+    fixture.detectChanges();
+    expect(flow.screen()).toBe('reading');
   });
 });
 
