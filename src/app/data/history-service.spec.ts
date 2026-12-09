@@ -3,6 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { localDay } from '../core/days';
 import { HistoryService } from './history-service';
 import { PROGRESS_KEY } from './progress-storage';
+import { CATALOG } from '../state/catalog-token';
+import { CORPUS } from './corpus';
+import { DECKS, DECK_SENTENCE_IDS } from './corpus-meta';
 
 function storageKeys() {
   return Object.keys(localStorage).filter((k) => k.startsWith('shadowing.'));
@@ -10,10 +13,24 @@ function storageKeys() {
 
 beforeEach(() => {
   for (const key of storageKeys()) { localStorage.removeItem(key); }
+  TestBed.configureTestingModule({ providers: [{ provide: CATALOG, useValue: TEST_CATALOG }] });
 });
 
 afterEach(() => vi.restoreAllMocks());
 
+
+
+function buildCatalog() {
+  const sentences: { id: string; topicId: string; text: string }[] = [];
+  for (const deck of DECKS) {
+    const lines = CORPUS.decks.find((d) => d.id === deck.id)?.lines ?? [];
+    const ids = DECK_SENTENCE_IDS[deck.id] ?? [];
+    ids.forEach((id, i) => { if (lines[i] !== undefined) sentences.push({ id, topicId: deck.id, text: lines[i]! }); });
+  }
+  return { loadedAt: '2026-01-01T00:00:00Z', topics: DECKS.map((d) => ({ id: d.id, name: d.name })), sentences };
+}
+
+const TEST_CATALOG = buildCatalog();
 describe('HistoryService', () => {
   it('returns null with no stored progress', () => {
     const history = TestBed.inject(HistoryService);
@@ -87,6 +104,9 @@ function srsSentence(overrides: Record<string, unknown>) {
 }
 
 describe('HistoryService SRS progress', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [{ provide: CATALOG, useValue: TEST_CATALOG }] });
+  });
   it('exposes SRS progress, unlocks and today new count', () => {
     const today = localDay(new Date());
     localStorage.setItem(PROGRESS_KEY, JSON.stringify({

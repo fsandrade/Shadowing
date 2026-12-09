@@ -18,13 +18,25 @@
       <main appSessionSummary class="full"></main>
     }
     @case ('reading') {
-      <main appReading class="full"></main>
+      @defer (on immediate) {
+        <main appReading class="full"></main>
+      } @placeholder {
+        <main class="full"><p class="booting">Loading…</p></main>
+      }
     }
     @default {
       @if (flow.kind() === 'dictation') {
-        <main appDictation class="full"></main>
+        @defer (on immediate) {
+          <main appDictation class="full"></main>
+        } @placeholder {
+          <main class="full"><p class="booting">Loading…</p></main>
+        }
       } @else {
-        <main appPractice class="full"></main>
+        @defer (on immediate) {
+          <main appPractice class="full"></main>
+        } @placeholder {
+          <main class="full"><p class="booting">Loading…</p></main>
+        }
       }
     }
   }

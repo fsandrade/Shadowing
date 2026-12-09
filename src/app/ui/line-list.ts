@@ -42,8 +42,9 @@ export class LineList {
   }
 
   private revealCurrentLine(): void {
-    this.host.nativeElement
-      .querySelector('p.current')
-      ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const el = this.host.nativeElement.querySelector<HTMLElement>('p.current');
+    if (typeof el?.scrollIntoView === 'function') {
+      el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
   }
 }

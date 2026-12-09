@@ -1,6 +1,4 @@
 import type { Catalog, Sentence, Topic } from '../core/catalog';
-import { CORPUS } from './corpus';
-import { DECK_SENTENCE_IDS, DECKS } from './corpus-meta';
 
 export type SentenceIds = ReadonlyMap<string, string>;
 
@@ -23,9 +21,12 @@ function hashOrder(id: string, seed: string): number {
   return h >>> 0;
 }
 
+export async function loadContent(seed: string): Promise<Content> {
+  const [{ CORPUS }, { DECK_SENTENCE_IDS, DECKS }] = await Promise.all([
+    import('./corpus'),
+    import('./corpus-meta'),
+  ]);
 
-
-export function loadContent(seed: string): Content {
   const sentenceIds = new Map<string, string>();
   const sentences: Sentence[] = [];
 
@@ -50,8 +51,6 @@ export function loadContent(seed: string): Content {
     throw new Error('The bundled corpus has no sentences.');
   }
 
-  
-  
   sentences.sort((a, b) => hashOrder(a.id, seed) - hashOrder(b.id, seed));
 
   const topics: Topic[] = DECKS.map((d) => ({ id: d.id, name: d.name }));
