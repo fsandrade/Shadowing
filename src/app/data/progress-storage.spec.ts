@@ -5,6 +5,9 @@ import { localDay } from '../core/days';
 import { IntervalScheduler } from '../core/srs/interval-scheduler';
 import { DEFAULT_SRS_CONFIG, type SchedulingResult } from '../core/srs/types';
 import { SafeStorage } from '../platform/storage';
+import { CATALOG } from '../state/catalog-token';
+import { CORPUS } from './corpus';
+import { DECKS, DECK_SENTENCE_IDS } from './corpus-meta';
 import {
   LEGACY_SESSIONS_KEY,
   PROGRESS_KEY,
@@ -20,6 +23,18 @@ interface Store {
   failKey?: string;
 }
 
+function buildCatalog(): Catalog {
+  const sentences: Catalog['sentences'][number][] = [];
+  for (const deck of DECKS) {
+    const lines = CORPUS.decks.find((d) => d.id === deck.id)?.lines ?? [];
+    const ids = DECK_SENTENCE_IDS[deck.id] ?? [];
+    ids.forEach((id, i) => { if (lines[i] !== undefined) sentences.push({ id, topicId: deck.id, text: lines[i]! }); });
+  }
+  return { loadedAt: '2026-01-01T00:00:00Z', topics: DECKS.map((d) => ({ id: d.id, name: d.name })), sentences };
+}
+
+const TEST_CATALOG = buildCatalog();
+
 function setup(initial: Record<string, unknown> = {}, failKey?: string) {
   const map = new Map<string, unknown>(Object.entries(initial));
   const writes: Array<{ key: string; value: unknown }> = [];
@@ -27,22 +42,22 @@ function setup(initial: Record<string, unknown> = {}, failKey?: string) {
 
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
-    providers: [{
-      provide: SafeStorage,
-      useValue: {
-        read: (key: string) => map.get(key) ?? null,
-        write: (key: string, value: unknown) => {
-          if (key === storage.failKey) { return false; }
-          writes.push({ key, value });
-          map.set(key, value);
-          return true;
-        },
-        remove: (key: string) => {
-          map.delete(key);
-          return true;
-        },
-      } as unknown as SafeStorage,
-    }],
+    providers: [
+      { provide: CATALOG, useValue: TEST_CATALOG },
+      {
+        provide: SafeStorage,
+        useValue: {
+          read: (key: string) => map.get(key) ?? null,
+          write: (key: string, value: unknown) => {
+            if (key === storage.failKey) { return false; }
+            writes.push({ key, value });
+            map.set(key, value);
+            return true;
+          },
+          remove: (key: string) => { map.delete(key); return true; },
+        } as unknown as SafeStorage,
+      },
+    ],
   });
 
   return { store: TestBed.inject(ProgressStorage), storage, writes };
