@@ -9,8 +9,7 @@ import type {
 import { DEFAULT_SRS_CONFIG } from '../core/srs/types';
 import { initialUnlockedIds, nextUnlockId, unlockedSentences } from '../core/unlock';
 import { SafeStorage } from '../platform/storage';
-import { CORPUS } from './corpus';
-import { DECKS, DECK_SENTENCE_IDS } from './corpus-meta';
+import { CATALOG } from '../state/catalog-token';
 
 export const PROGRESS_KEY = 'shadowing.progress';
 export const RECENT_ATTEMPTS_KEY = 'shadowing.attempts';
@@ -128,22 +127,6 @@ interface LegacyProgress {
 
 type JsonRecord = Record<string, unknown>;
 
-function bundledSentences(): Sentence[] {
-  const sentences: Sentence[] = [];
-  for (const deck of DECKS) {
-    const lines = CORPUS.decks.find((d) => d.id === deck.id)?.lines ?? [];
-    const ids = DECK_SENTENCE_IDS[deck.id] ?? [];
-    ids.forEach((id, i) => {
-      if (lines[i] !== undefined) {
-        sentences.push({ id, topicId: deck.id, text: lines[i]! });
-      }
-    });
-  }
-  return sentences;
-}
-
-const CATALOG_SENTENCES = bundledSentences();
-
 function groupsByTopic(sentences: readonly Sentence[]): Map<string, Sentence[]> {
   const groups = new Map<string, Sentence[]>();
   for (const sentence of sentences) {
@@ -164,18 +147,6 @@ function initialUnlocks(sentences: readonly Sentence[]): Record<string, TopicUnl
     };
   }
   return unlocks;
-}
-
-function emptyProgress(): StoredProgressV4 {
-  return {
-    version: 4,
-    sentences: {},
-    days: {},
-    newByDay: {},
-    unlocks: initialUnlocks(CATALOG_SENTENCES),
-    scheduledAttempts: [],
-    recentAttemptIds: [],
-  };
 }
 
 function count(value: unknown): number {
@@ -287,6 +258,52 @@ function storedDay(value: unknown): StoredDay {
     scoredAttempts: count(raw['scoredAttempts']),
     starsSum: count(raw['starsSum']),
     sentenceIds: array(raw['sentenceIds']).filter(
+      (id): id is string => typeof id === 'string',
+    ),
+  };
+}
+
+function normalizeV4(value: unknown, now: number): StoredProgressV4 {
+  const raw = record(value) ?? {};
+  const sentences: Record<string, StoredSentenceProgress> = {};
+  for (const [id, entry] of Object.entries(record(raw['sentences']) ?? {})) {
+    sentences[id] = normalizeSentence(id, entry, now);
+  }
+  const days: Record<string, StoredDay> = {};
+  for (const [day, entry] of Object.entries(record(raw['days']) ?? {})) {
+    days[day] = storedDay(entry);
+  }
+  const newByDay: Record<string, readonly string[]> = {};
+  for (const [day, ids] of Object.entries(record(raw['newByDay']) ?? {})) {
+    newByDay[day] = array(ids).filter((id): id is string => typeof id === 'string');
+  }
+  const unlocks: Record<string, TopicUnlockProgress> = {};
+  for (const [topicId, entry] of Object.entries(record(raw['unlocks']) ?? {})) {
+    const rawUnlock = record(entry) ?? {};
+    unlocks[topicId] = {
+      topicId: typeof rawUnlock['topicId'] === 'string' ? rawUnlock['topicId'] : topicId,
+      unlockedSentenceIds: array(rawUnlock['unlockedSentenceIds']).filter(
+        (id): id is string => typeof id === 'string',
+      ),
+      lastUnlockedAt: nullableCount(rawUnlock['lastUnlockedAt']),
+    };
+  }
+
+  return {
+    version: 4,
+    sentences,
+    days,
+    newByDay,
+    unlocks,
+    scheduledAttempts: array(raw['scheduledAttempts']).filter(
+      (entry): entry is ScheduledAttemptLog => {
+        const log = record(entry);
+        return log !== null
+          && typeof log['sentenceId'] === 'string'
+          && typeof log['at'] === 'number';
+      },
+    ),
+    recentAttemptIds: array(raw['recentAttemptIds']).filter(
       (id): id is string => typeof id === 'string',
     ),
   };
@@ -448,8 +465,9 @@ function legacyTopic(id: string, entry: JsonRecord): string | null {
 function snapshotUnlocks(
   legacy: LegacyProgress,
   attempts: readonly unknown[],
+  catalogSentences: readonly Sentence[],
 ): Record<string, TopicUnlockProgress> {
-  const sentences = [...CATALOG_SENTENCES];
+  const sentences = [...catalogSentences];
   const known = new Set(sentences.map((s) => s.id));
   const mastered = new Set<string>();
 
@@ -497,104 +515,6 @@ function goodAttemptCounts(attempts: readonly unknown[]): Map<string, number> {
   return counts;
 }
 
-function toV4(
-  legacy: LegacyProgress,
-  attempts: readonly unknown[],
-  now: number,
-): StoredProgressV4 {
-  const good = goodAttemptCounts(attempts);
-  const sentences: Record<string, StoredSentenceProgress> = {};
-  for (const [id, raw] of Object.entries(legacy.sentences)) {
-    const entry = record(raw) ?? {};
-    const base = normalizeSentence(id, entry, now);
-    const mastered = entry['mastered'] === true;
-    const lastAttemptAt = timestamp(entry['lastAttemptedAt']);
-    const reps = Math.min(3, Math.max(1, good.get(id) ?? 0));
-    sentences[id] = mastered ? {
-      ...base,
-      state: 'review',
-      dueAt: now + DAY_MS,
-      intervalDays: 1,
-      repetitions: reps,
-      totalAttempts: Math.max(base.totalAttempts, reps),
-      lastAttemptAt,
-      lastStars: base.lastStars ?? 0,
-      lastAttemptedAt: lastAttemptAt ?? 0,
-      mastered: true,
-    } : {
-      ...base,
-      state: 'learning',
-      dueAt: now + DEFAULT_SRS_CONFIG.initialLearningMinutes * MINUTE_MS,
-      learningStep: 0,
-      lastAttemptAt,
-      lastStars: base.lastStars ?? 0,
-      lastAttemptedAt: lastAttemptAt ?? 0,
-      mastered,
-    };
-  }
-
-  const days: Record<string, StoredDay> = {};
-  for (const [day, value] of Object.entries(legacy.days)) {
-    days[day] = storedDay(value);
-  }
-
-  return {
-    version: 4,
-    sentences,
-    days,
-    newByDay: {},
-    unlocks: snapshotUnlocks(legacy, attempts),
-    scheduledAttempts: [],
-    recentAttemptIds: [],
-  };
-}
-
-function normalizeV4(value: unknown, now: number): StoredProgressV4 {
-  const raw = record(value) ?? {};
-  const sentences: Record<string, StoredSentenceProgress> = {};
-  for (const [id, entry] of Object.entries(record(raw['sentences']) ?? {})) {
-    sentences[id] = normalizeSentence(id, entry, now);
-  }
-  const days: Record<string, StoredDay> = {};
-  for (const [day, entry] of Object.entries(record(raw['days']) ?? {})) {
-    days[day] = storedDay(entry);
-  }
-  const newByDay: Record<string, readonly string[]> = {};
-  for (const [day, ids] of Object.entries(record(raw['newByDay']) ?? {})) {
-    newByDay[day] = array(ids).filter((id): id is string => typeof id === 'string');
-  }
-  const unlocks: Record<string, TopicUnlockProgress> = {};
-  for (const [topicId, entry] of Object.entries(record(raw['unlocks']) ?? {})) {
-    const rawUnlock = record(entry) ?? {};
-    unlocks[topicId] = {
-      topicId: typeof rawUnlock['topicId'] === 'string' ? rawUnlock['topicId'] : topicId,
-      unlockedSentenceIds: array(rawUnlock['unlockedSentenceIds']).filter(
-        (id): id is string => typeof id === 'string',
-      ),
-      lastUnlockedAt: nullableCount(rawUnlock['lastUnlockedAt']),
-    };
-  }
-
-  return {
-    version: 4,
-    sentences,
-    days,
-    newByDay,
-    unlocks,
-    scheduledAttempts: array(raw['scheduledAttempts']).filter(
-      (entry): entry is ScheduledAttemptLog => {
-        const log = record(entry);
-        return log !== null
-          && typeof log['sentenceId'] === 'string'
-          && typeof log['at'] === 'number';
-      },
-    ),
-    recentAttemptIds: array(raw['recentAttemptIds']).filter(
-      (id): id is string => typeof id === 'string',
-    ),
-  };
-}
-
 function scheduledSentence(
   previous: StoredSentenceProgress | undefined,
   input: ScheduledAttemptInput,
@@ -627,6 +547,23 @@ function scheduledSentence(
 @Injectable({ providedIn: 'root' })
 export class ProgressStorage {
   private readonly storage = inject(SafeStorage);
+  private readonly catalog = inject(CATALOG);
+
+  private get catalogSentences(): readonly Sentence[] {
+    return this.catalog.sentences;
+  }
+
+  private emptyProgress(): StoredProgressV4 {
+    return {
+      version: 4,
+      sentences: {},
+      days: {},
+      newByDay: {},
+      unlocks: initialUnlocks(this.catalogSentences),
+      scheduledAttempts: [],
+      recentAttemptIds: [],
+    };
+  }
 
   read(): StoredProgressV4 {
     const stored = this.storage.read<unknown>(PROGRESS_KEY);
@@ -634,16 +571,16 @@ export class ProgressStorage {
 
     const now = Date.now();
     if (isLegacyProgress(stored)) {
-      const upgraded = toV4(upgrade(stored), [], now);
+      const upgraded = this.toV4(upgrade(stored), [], now);
       this.storage.write(PROGRESS_KEY, upgraded);
       return upgraded;
     }
 
     const attempts = array(this.storage.read<unknown>(RECENT_ATTEMPTS_KEY));
     const sessions = array(this.storage.read<unknown>(LEGACY_SESSIONS_KEY));
-    if (!attempts.length && !sessions.length) { return emptyProgress(); }
+    if (!attempts.length && !sessions.length) { return this.emptyProgress(); }
 
-    const progress = toV4(migrate(attempts, sessions, now), attempts, now);
+    const progress = this.toV4(migrate(attempts, sessions, now), attempts, now);
     const saved = this.storage.write(PROGRESS_KEY, progress);
     if (saved !== false) {
       this.storage.write(RECENT_ATTEMPTS_KEY, attempts.slice(-RECENT_LIMIT));
@@ -754,4 +691,57 @@ export class ProgressStorage {
     addPracticeTime(days, startedAt, practisedMs);
     return this.storage.write(PROGRESS_KEY, { ...progress, days }) !== false;
   }
+
+  private toV4(
+    legacy: LegacyProgress,
+    attempts: readonly unknown[],
+    now: number,
+  ): StoredProgressV4 {
+    const good = goodAttemptCounts(attempts);
+    const sentences: Record<string, StoredSentenceProgress> = {};
+    for (const [id, raw] of Object.entries(legacy.sentences)) {
+      const entry = record(raw) ?? {};
+      const base = normalizeSentence(id, entry, now);
+      const mastered = entry['mastered'] === true;
+      const lastAttemptAt = timestamp(entry['lastAttemptedAt']);
+      const reps = Math.min(3, Math.max(1, good.get(id) ?? 0));
+      sentences[id] = mastered ? {
+        ...base,
+        state: 'review',
+        dueAt: now + DAY_MS,
+        intervalDays: 1,
+        repetitions: reps,
+        totalAttempts: Math.max(base.totalAttempts, reps),
+        lastAttemptAt,
+        lastStars: base.lastStars ?? 0,
+        lastAttemptedAt: lastAttemptAt ?? 0,
+        mastered: true,
+      } : {
+        ...base,
+        state: 'learning',
+        dueAt: now + DEFAULT_SRS_CONFIG.initialLearningMinutes * MINUTE_MS,
+        learningStep: 0,
+        lastAttemptAt,
+        lastStars: base.lastStars ?? 0,
+        lastAttemptedAt: lastAttemptAt ?? 0,
+        mastered,
+      };
+    }
+
+    const days: Record<string, StoredDay> = {};
+    for (const [day, value] of Object.entries(legacy.days)) {
+      days[day] = storedDay(value);
+    }
+
+    return {
+      version: 4,
+      sentences,
+      days,
+      newByDay: {},
+      unlocks: snapshotUnlocks(legacy, attempts, this.catalogSentences),
+      scheduledAttempts: [],
+      recentAttemptIds: [],
+    };
+  }
 }
+

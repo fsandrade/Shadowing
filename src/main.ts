@@ -7,9 +7,8 @@ import { CATALOG } from './app/state/catalog-token';
 import { showStartupError } from './startup-error';
 
 async function start(): Promise<void> {
-  
   const seed = crypto.randomUUID();
-  const content = loadContent(seed);
+  const content = await loadContent(seed);
 
   await bootstrapApplication(App, {
     ...appConfig,
