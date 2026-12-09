@@ -16,6 +16,42 @@ describe('canonicalWord', () => {
     }
   });
 
+  it('folds British spellings onto the American form', () => {
+    const pairs: ReadonlyArray<readonly [string, string]> = [
+      ['travelling', 'traveling'],
+      ['travelled', 'traveled'],
+      ['traveller', 'traveler'],
+      ['cancelled', 'canceled'],
+      ['labelled', 'labeled'],
+      ['colour', 'color'],
+      ['favourite', 'favorite'],
+      ['neighbourhood', 'neighborhood'],
+      ['centre', 'center'],
+      ['theatre', 'theater'],
+      ['realise', 'realize'],
+      ['organisation', 'organization'],
+      ['analyse', 'analyze'],
+      ['catalogue', 'catalog'],
+      ['defence', 'defense'],
+      ['practise', 'practice'],
+      ['manoeuvre', 'maneuver'],
+      ['programme', 'program'],
+    ];
+    for (const [british, american] of pairs) {
+      expect(canonicalWord(british)).toBe(canonicalWord(american));
+      expect(canonicalWord(canonicalWord(british))).toBe(canonicalWord(british));
+    }
+  });
+
+  it('does not fold unrelated words that share the same letters', () => {
+    for (const word of ['four', 'hour', 'your', 'course', 'court', 'journey', 'fire', 'tire', 'timbre', 'macabre', 'tongue', 'fourth']) {
+      expect(canonicalWord(word)).toBe(word);
+    }
+    expect(canonicalWord('advise')).not.toBe(canonicalWord('advice'));
+    expect(canonicalWord('device')).not.toBe(canonicalWord('devise'));
+    expect(canonicalWord('saviour')).not.toBe(canonicalWord('savour'));
+  });
+
   it('leaves every other word alone', () => {
     for (const word of ['agenda', 'roadmap', 'the', 'started', 'everyones']) {
       expect(canonicalWord(word)).toBe(word);

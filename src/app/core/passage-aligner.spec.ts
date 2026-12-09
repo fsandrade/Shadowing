@@ -20,10 +20,31 @@ describe('followPassage', () => {
     expect(p.furthest).toBe(1);
   });
 
-  it('leaves the last interim word pending', () => {
-    const p = read('one two', false);
-    expect(p.matched.get(0)).toEqual(['one']);
+  it('advances as soon as the last word of the sentence is heard', () => {
+    const p = read('one two three', false);
+    expect(p.matched.get(0)).toEqual(['one', 'two', 'three']);
+    expect(p.cursor).toBe(1);
+  });
+
+  it('withdraws a provisional last word the recognizer revises', () => {
+    let p = followPassage(createPassageProgress(), LINES, 'one two three', false);
+    expect(p.cursor).toBe(1);
+
+    // The recognizer revises "three" to "tree" in place, so the provisional
+    // match is withdrawn and the highlight returns to the unfinished sentence.
+    p = followPassage(p, LINES, 'one two tree', false);
+    expect(p.matched.get(0)).toEqual(['one', 'two']);
     expect(p.cursor).toBe(0);
+  });
+
+  it('completes the sentence once a revised word is heard', () => {
+    let p = followPassage(createPassageProgress(), LINES, 'one two tree', false);
+    expect(p.matched.get(0)).toEqual(['one', 'two']);
+    expect(p.cursor).toBe(0);
+
+    p = followPassage(p, LINES, 'one two three', false);
+    expect(p.matched.get(0)).toEqual(['one', 'two', 'three']);
+    expect(p.cursor).toBe(1);
   });
 
   it('ignores an inserted word without losing the words after it', () => {
@@ -36,6 +57,65 @@ describe('followPassage', () => {
     const p = read('one banana two three');
     expect(p.matched.get(0)).toEqual(['one', 'two', 'three']);
     expect(p.cursor).toBe(1);
+  });
+
+  it('skips a middle word and keeps following', () => {
+    const lines = ['one two three four.', 'five six seven eight.'];
+    const p = read('one two four five six seven eight', true, lines);
+    expect(p.matched.get(0)).toEqual(['one', 'two', 'four']);
+    expect(p.matched.get(1)).toEqual(['five', 'six', 'seven', 'eight']);
+    expect(p.cursor).toBe(2);
+  });
+
+  it('keeps going when the last word is mispronounced', () => {
+    const lines = ['one two three.', 'four five six.'];
+    const p = read('one two tree four five six', true, lines);
+    expect(p.matched.get(0)).toEqual(['one', 'two']);
+    expect(p.matched.get(1)).toEqual(['four', 'five', 'six']);
+    expect(p.cursor).toBe(2);
+  });
+
+  it('keeps going when the last word is skipped', () => {
+    const lines = ['one two three.', 'four five six.'];
+    const p = read('one two four five six', true, lines);
+    expect(p.matched.get(0)).toEqual(['one', 'two']);
+    expect(p.matched.get(1)).toEqual(['four', 'five', 'six']);
+    expect(p.cursor).toBe(2);
+  });
+
+  it('advances past a mispronounced last word as the reader continues', () => {
+    const lines = ['one two three.', 'four five six.'];
+    let p = followPassage(createPassageProgress(), lines, 'one two tree', false);
+    expect(p.cursor).toBe(0);
+
+    p = followPassage(p, lines, 'one two tree four', false);
+    expect(p.cursor).toBe(1);
+  });
+
+  it('does not jump on a lookahead match in a barely-started sentence', () => {
+    const lines = ['one two three four five.', 'six seven eight.'];
+    const p = read('one seven', false, lines);
+    expect(p.cursor).toBe(0);
+    expect(p.matched.get(1)).toEqual(['seven']);
+  });
+
+  it('focuses the crossed sentence before following a jump', () => {
+    const lines = ['one two.', 'three four.', 'five six.', 'seven eight.'];
+    // A word from sentence 2 arrives while sentence 1 is still unread. The
+    // highlight stops on sentence 1 instead of racing over it, so it is shown
+    // to the reader and their next words can still match it.
+    const p = followPassage(createPassageProgress(), lines, 'one two five', false);
+    expect(p.cursor).toBe(1);
+    expect(p.matched.get(1)).toBeUndefined();
+    expect(p.matched.get(2)).toEqual(['five']);
+  });
+
+  it('still matches a sentence reached after a stray lookahead word', () => {
+    const lines = ['one two.', 'three four.', 'five six.', 'seven eight.'];
+    let p = followPassage(createPassageProgress(), lines, 'one two five', false);
+    p = followPassage(p, lines, 'one two five three four', false);
+    expect(p.matched.get(1)).toEqual(['three', 'four']);
+    expect(p.cursor).toBe(2);
   });
 
   it('follows a jump of one sentence', () => {
@@ -76,6 +156,19 @@ describe('followPassage', () => {
     expect(p.furthest).toBe(2);
   });
 
+  it('does not replay the last word after a session end', () => {
+    const lines = ['one two three.', 'three four five.', 'six seven eight.'];
+    let p = followPassage(createPassageProgress(), lines, 'one two three', true);
+    expect(p.matched.get(0)).toEqual(['one', 'two', 'three']);
+    expect(p.cursor).toBe(1);
+
+    // A new session opens with no words yet; the committed last word must not
+    // be matched again as a provisional word in the next sentence.
+    p = followPassage(p, lines, 'one two three', false);
+    expect(p.matched.has(1)).toBe(false);
+    expect(p.cursor).toBe(1);
+  });
+
   it('does not move on silence', () => {
     const p = read('');
     expect(p.cursor).toBe(0);
@@ -86,7 +179,7 @@ describe('followPassage', () => {
     let p = followPassage(createPassageProgress(), LINES, 'one two', false);
     p = followPassage(p, LINES, 'one two three four five', false);
     expect(p.matched.get(0)).toEqual(['one', 'two', 'three']);
-    expect(p.matched.get(1)).toEqual(['four']);
+    expect(p.matched.get(1)).toEqual(['four', 'five']);
   });
 
   it('stays responsive on a thousand-sentence passage', () => {

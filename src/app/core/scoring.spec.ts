@@ -136,6 +136,15 @@ describe('scoring around recognizer formatting', () => {
     expect(starsFor('It looks grey outside', 'It looks gray outside')).toBe(5);
   });
 
+  it('accepts British and American spellings of the same word', () => {
+    const british = 'It is a beautiful summer day and I am travelling on a train.';
+    const american = 'It is a beautiful summer day and I am traveling on a train.';
+    expect(starsFor(british, american)).toBe(5);
+    expect(soundsComplete(british, american)).toBe(true);
+    expect(starsFor(american, british)).toBe(5);
+    expect(starsFor('Our favourite colour is grey', 'Our favorite color is gray')).toBe(5);
+  });
+
   it('accepts a two-word spelling when the sound is the same', () => {
     expect(starsFor('Alright, let us go', 'All right, let us go')).toBe(5);
   });

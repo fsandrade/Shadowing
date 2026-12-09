@@ -18,7 +18,10 @@ import { SettingsStore } from './settings-store';
 export type ReadingPhase = 'editing' | 'recording' | 'stopping' | 'reviewing';
 
 const DENIAL_CODES = new Set(['not-allowed', 'service-not-allowed']);
+const FATAL_CODES = new Set(['audio-capture', 'bad-grammar', 'language-not-supported']);
 const FALLBACK_MS = 1500;
+// A run of errors with no new speech must not restart the recognizer forever.
+const MAX_SESSION_FAILURES = 4;
 
 function join(a: string, b: string): string {
   return [a, b].map((part) => part.trim()).filter(Boolean).join(' ');
@@ -43,6 +46,7 @@ export class ReadingStore {
   private committed = '';
   private session: RecognitionSession | null = null;
   private sessionId = 0;
+  private sessionFailures = 0;
   private fallback: PendingWait | null = null;
 
   readonly phase: Signal<ReadingPhase> = this.phaseState.asReadonly();
@@ -129,6 +133,7 @@ export class ReadingStore {
   }
 
   private onInterim(text: string): void {
+    if (text) { this.sessionFailures = 0; }
     this.liveState.set(text);
     this.progressState.set(
       followPassage(this.progressState(), this.lines(), join(this.committed, text), false),
@@ -141,6 +146,7 @@ export class ReadingStore {
       return;
     }
     if (this.phaseState() !== 'recording') { return; }
+    if (text) { this.sessionFailures = 0; }
     this.endChunk(text);
   }
 
@@ -166,19 +172,30 @@ export class ReadingStore {
     }
     if (this.phaseState() !== 'recording') { return; }
 
-    // Chrome reports a long silence as a no-speech error, then ends the
-    // session. That is a session end, not a reason to stop the take.
+    // Chrome reports a long silence as a no-speech error, and its ~60s server
+    // limit (or a dropped recognition connection) as a network error. Both end
+    // the current session; the take must continue with a fresh one instead of
+    // finalising in the middle of the passage.
     if (code === 'no-speech') {
       this.endChunk(this.liveState());
       return;
     }
 
     const heard = normalizeSpeech(join(this.committed, this.liveState())).length > 0;
-    if (heard) {
-      this.finalise(this.liveState());
+    if (!heard) {
+      this.fail();
       return;
     }
-    this.fail();
+
+    // Restart through transient errors and start failures, but give up after a
+    // run of failures that produced no new speech so the take cannot spin.
+    if (!FATAL_CODES.has(code ?? '') && this.sessionFailures < MAX_SESSION_FAILURES) {
+      this.sessionFailures += 1;
+      this.endChunk(this.liveState());
+      return;
+    }
+
+    this.finalise(this.liveState());
   }
 
   private onDenied(): void {
@@ -226,6 +243,7 @@ export class ReadingStore {
     this.invalidateSession();
     this.clearFallback();
     this.committed = '';
+    this.sessionFailures = 0;
     this.liveState.set('');
     this.progressState.set(createPassageProgress());
     this.resultState.set(null);

@@ -12,7 +12,11 @@ import { MESSAGES } from './messages';
 import { ReadingStore } from './reading-store';
 import { SettingsStore } from './settings-store';
 
-function fakeRecognizer(options: { failStart?: boolean; supported?: boolean } = {}) {
+function fakeRecognizer(options: {
+  failStart?: boolean;
+  failStartSessions?: readonly number[];
+  supported?: boolean;
+} = {}) {
   const sessions: Array<{ started: boolean; stopped: boolean; aborted: boolean }> = [];
   let opts: RecognitionOptions = {};
   const api = {
@@ -22,13 +26,16 @@ function fakeRecognizer(options: { failStart?: boolean; supported?: boolean } = 
       supported: () => options.supported ?? true,
       recognize: (o: RecognitionOptions) => {
         opts = o;
+        const index = sessions.length;
         const session = {
           started: false,
           stopped: false,
           aborted: false,
           start() {
             this.started = true;
-            if (options.failStart) { o.onError?.('recognition-start-failed'); }
+            if (options.failStart || options.failStartSessions?.includes(index)) {
+              o.onError?.('recognition-start-failed');
+            }
           },
           stop() { this.stopped = true; },
           abort() { this.aborted = true; },
@@ -44,10 +51,12 @@ function fakeRecognizer(options: { failStart?: boolean; supported?: boolean } = 
 function setup(options: {
   denied?: boolean;
   failStart?: boolean;
+  failStartSessions?: readonly number[];
   supported?: boolean;
 } = {}) {
   const rec = fakeRecognizer({
     failStart: options.failStart,
+    failStartSessions: options.failStartSessions,
     supported: options.supported,
   });
   const mic = {
@@ -195,7 +204,7 @@ describe('ReadingStore take', () => {
     expect(store.progress().matched.get(0)).toEqual(['one', 'two', 'three']);
 
     rec.opts().onInterim?.('four five six');
-    expect(store.progress().matched.get(1)).toEqual(['four', 'five']);
+    expect(store.progress().matched.get(1)).toEqual(['four', 'five', 'six']);
     rec.opts().onResult?.('four five six');
     expect(store.progress().cursor).toBe(2);
     expect(store.progress().matched.get(0)).toEqual(['one', 'two', 'three']);
@@ -252,15 +261,43 @@ describe('ReadingStore take', () => {
     expect(store.result()!.average).toBe(5);
   });
 
-  it('finalises what it heard when the recognizer errors mid-take', async () => {
+  it('keeps the take alive across a transient network error', async () => {
     const { store, rec } = setup();
     store.setDraft('one two three. four five six.');
     await store.start();
     rec.opts().onInterim?.('one two three');
     rec.opts().onError?.('network');
+    expect(store.phase()).toBe('recording');
+    expect(rec.sessions).toHaveLength(2);
+    expect(store.progress().matched.get(0)).toEqual(['one', 'two', 'three']);
+
+    rec.opts().onInterim?.('four five six');
+    expect(store.progress().matched.get(1)).toEqual(['four', 'five', 'six']);
+  });
+
+  it('finalises after repeated failures with no new speech', async () => {
+    const { store, rec } = setup();
+    store.setDraft('one two three. four five six.');
+    await store.start();
+    rec.opts().onInterim?.('one two three');
+    for (let i = 0; i < 5; i++) { rec.opts().onError?.('network'); }
     expect(store.phase()).toBe('reviewing');
-    expect(store.result()!.sentences[0].stars).toBe(5);
     expect(store.result()!.reached).toBe(1);
+  });
+
+  it('retries when a restarted session cannot start', async () => {
+    const { store, rec } = setup({ failStartSessions: [1] });
+    store.setDraft('one two three. four five six.');
+    await store.start();
+    rec.opts().onInterim?.('one two three');
+    rec.opts().onResult?.('one two three');
+    // Session 1 fails to start; a fresh session replaces it instead of ending
+    // the take.
+    expect(rec.sessions).toHaveLength(3);
+    expect(store.phase()).toBe('recording');
+
+    rec.opts().onInterim?.('four five six');
+    expect(store.progress().matched.get(1)).toEqual(['four', 'five', 'six']);
   });
 
   it('fails cleanly when a non-denial error arrives before any speech', async () => {
