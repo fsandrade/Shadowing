@@ -118,6 +118,22 @@ describe('Dictation screen', () => {
     expect(root.querySelector('#dictationCount')?.textContent?.trim()).toBe('2 / 3');
   });
 
+  it('replays the sentence on Ctrl+R while the type box has focus', () => {
+    const { fixture, root, speak } = render();
+    speak.mockClear();
+
+    const input = root.querySelector<HTMLInputElement>('#dictInput')!;
+    input.dispatchEvent(new KeyboardEvent('keydown', {
+      key: 'r',
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    }));
+    fixture.detectChanges();
+
+    expect(speak).toHaveBeenCalledTimes(1);
+  });
+
   it('decorates as incorrect and shows the mask plus what was typed', () => {
     const { fixture, root } = render();
     type(fixture, root, 'nope');

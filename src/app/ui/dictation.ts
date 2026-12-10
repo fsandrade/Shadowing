@@ -108,14 +108,14 @@ export class Dictation {
   protected issue(): boolean { return this.status() !== 'todo'; }
 
   protected onKeydown(e: KeyboardEvent): void {
-    const target = e.target as HTMLElement | null;
-    if (target && /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName)) { return; }
-    // Ctrl+R triggers replay
+    // Ctrl+R replays the current sentence, even while the type box has focus.
     if (e.ctrlKey && e.key.toLowerCase() === 'r') {
       e.preventDefault();
       this.onReplay();
       return;
     }
+    const target = e.target as HTMLElement | null;
+    if (target && /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName)) { return; }
     // Original Enter handling
     if (e.key !== 'Enter' || e.altKey || e.metaKey || e.repeat) { return; }
 

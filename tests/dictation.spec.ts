@@ -243,3 +243,19 @@ test('Try again keeps the previous feedback visible and replays the sentence', a
   await page.locator('#dictSkip').click();
   await expect(page.locator('#dictationCount')).toContainText('2 /');
 });
+
+test('Ctrl+R replays the sentence while the type box has focus', async ({ page }) => {
+  installFakeAudio(page);
+  await gotoApp(page, { activity: 'dictation', topic: null });
+  await startDictation(page);
+
+  const spokenBefore = await page.evaluate(() => (window as any).__spokenText.length);
+  await page.locator('#dictInput').press('Control+r');
+
+  // Same challenge, the input keeps its focus, and the sentence is spoken again.
+  await expect(page.locator('#dictationCount')).toContainText('1 /');
+  await expect(page.locator('#dictInput')).toBeFocused();
+  await expect.poll(
+    () => page.evaluate(() => (window as any).__spokenText.length),
+  ).toBeGreaterThan(spokenBefore);
+});
