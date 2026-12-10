@@ -188,6 +188,12 @@ describe('maskedWords', () => {
     expect(words.map((w) => w.ok)).toEqual([false, true, false, false]);
   });
 
+  it('keeps the rest of the sentence aligned when one word is misspelled', () => {
+    const words = maskedWords('The snow is beautiful', 'The snowed is beautiful');
+    expect(words.map((w) => w.text)).toEqual(['The', 'snow', 'is', 'beautiful']);
+    expect(words.map((w) => w.ok)).toEqual([true, false, true, true]);
+  });
+
   it('keeps the raw casing of the target', () => {
     expect(maskedWords('Once upon', 'once upon').map((w) => w.text)).toEqual(['Once', 'upon']);
   });

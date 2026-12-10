@@ -751,16 +751,6 @@ main[appDictation] { display: flex; flex-direction: column; gap: 16px; padding: 
   color: var(--dim-2);
   font-size: 14px;
 }
-#dictMoveTo {
-  background: var(--panel-2);
-  color: var(--text);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  padding: 6px 10px;
-  font: inherit;
-  max-width: 160px;
-  font-size: 14px;
-}
 .dictation-challenge {
   display: flex;
   flex-direction: column;
@@ -828,6 +818,21 @@ main[appDictation] { display: flex; flex-direction: column; gap: 16px; padding: 
   border-color: var(--line-2);
   color: var(--text);
 }
+#dictShowAnswer {
+  background: var(--panel-2);
+  color: var(--text-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 9px 20px;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+#dictShowAnswer:hover {
+  background: #232a33;
+  border-color: var(--line-2);
+  color: var(--text);
+}
 .dict-verdict {
   align-self: flex-start;
   font-size: 20px;
@@ -835,6 +840,13 @@ main[appDictation] { display: flex; flex-direction: column; gap: 16px; padding: 
   letter-spacing: 0.02em;
   padding: 6px 14px;
   border-radius: var(--radius-sm);
+}
+.dict-previous {
+  align-self: flex-start;
+  color: var(--dim-2);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 .dict-verdict.correct { color: var(--success); background: rgba(52, 211, 153, 0.12); }
 .dict-verdict.incorrect { color: var(--danger); background: rgba(248, 113, 113, 0.12); }
@@ -848,10 +860,34 @@ main[appDictation] { display: flex; flex-direction: column; gap: 16px; padding: 
   text-decoration: underline wavy currentColor;
   text-underline-offset: 3px;
 }
-.dictation-challenge label {
+.dict-answer .dict-ok { color: var(--success); }
+.dict-detail {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  font-size: 15px;
+}
+.dict-detail-label {
+  color: var(--dim-2);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.dict-typed {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  color: var(--text-2);
+}
+.dict-typed-ok { color: var(--success); }
+.dict-typed-wrong {
+  color: var(--danger);
+  text-decoration: underline wavy currentColor;
+  text-underline-offset: 3px;
+}
+.dict-hint {
+  margin: 0;
   color: var(--dim-2);
   font-size: 14px;
 }

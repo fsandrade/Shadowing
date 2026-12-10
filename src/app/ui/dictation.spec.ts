@@ -5,7 +5,6 @@ import { RANDOM } from '../platform/rng';
 import { Speaker } from '../platform/speaker';
 import { SafeStorage } from '../platform/storage';
 import { CATALOG } from '../state/catalog-token';
-import { DictationStore } from '../state/dictation-store';
 import { FlowStore } from '../state/flow-store';
 import { PracticeStore } from '../state/practice-store';
 import { SessionTimerStore } from '../state/session-timer-store';
@@ -19,7 +18,8 @@ import { Dictation } from './dictation';
 })
 class Host {}
 
-function render() {
+function render(catalog = TEST_CATALOG) {
+  const speak = vi.fn(() => Promise.resolve());
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     providers: [
@@ -28,7 +28,7 @@ function render() {
         provide: SafeStorage,
         useValue: storedSettings() as unknown as SafeStorage,
       },
-      { provide: CATALOG, useValue: TEST_CATALOG },
+      { provide: CATALOG, useValue: catalog },
       { provide: RANDOM, useValue: NO_SHUFFLE },
       {
         provide: Speaker,
@@ -36,7 +36,7 @@ function render() {
           supported: true,
           voices: () => [],
           onVoicesChanged: () => {},
-          speak: () => Promise.resolve(),
+          speak,
           cancel: () => {},
           keepAlive: () => {},
         } as unknown as Speaker,
@@ -54,6 +54,7 @@ function render() {
     flow: TestBed.inject(FlowStore),
     timer: TestBed.inject(SessionTimerStore),
     settings: TestBed.inject(SettingsStore),
+    speak,
   };
 }
 
@@ -93,7 +94,31 @@ describe('Dictation screen', () => {
     expect(root.querySelector('.dict-answer')?.textContent?.trim()).toBe('a1');
   });
 
-  it('decorates as incorrect and masks the wrong words after a mismatch', () => {
+  it('Enter in the input checks the answer without also advancing', () => {
+    const { fixture, root } = render();
+    type(fixture, root, 'a1');
+    const input = root.querySelector<HTMLInputElement>('#dictInput')!;
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+
+    expect(root.querySelector('#dictationCount')?.textContent?.trim()).toBe('1 / 3');
+    expect(root.querySelector('.dict-verdict')?.classList.contains('correct')).toBe(true);
+  });
+
+  it('Enter after a correct verdict advances to the next challenge', () => {
+    const { fixture, root } = render();
+    type(fixture, root, 'a1');
+    clicked(root, 'dictCheck');
+    fixture.detectChanges();
+    expect(root.querySelector('#dictationCount')?.textContent?.trim()).toBe('1 / 3');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+
+    expect(root.querySelector('#dictationCount')?.textContent?.trim()).toBe('2 / 3');
+  });
+
+  it('decorates as incorrect and shows the mask plus what was typed', () => {
     const { fixture, root } = render();
     type(fixture, root, 'nope');
     clicked(root, 'dictCheck');
@@ -103,38 +128,83 @@ describe('Dictation screen', () => {
     const masked = root.querySelector('.dict-answer .dict-masked');
     expect(masked).not.toBeNull();
     expect(masked?.textContent).toBe('**');
+    expect(root.querySelector('.dict-detail-label')?.textContent?.trim()).toBe('You typed');
+    expect(root.querySelector('.dict-typed-wrong')?.textContent?.trim()).toBe('nope');
+    expect(root.querySelector('.dict-hint')?.textContent).toContain('0 of 1 words match');
   });
 
-  it('reveals the current wrong answer as soon as Show answer immediately is turned on', () => {
-    const { fixture, root } = render();
-    TestBed.inject(DictationStore).showAnswerImmediately.set(false);
-    type(fixture, root, 'nope');
+  it('separates masked words with spaces', () => {
+    const { fixture, root } = render({
+      loadedAt: '2026-08-06T00:00:00Z',
+      topics: [{ id: 'a', name: 'A' }],
+      sentences: [{ id: 's-a1', topicId: 'a', text: 'One more approval' }],
+    });
+    type(fixture, root, 'One approval');
     clicked(root, 'dictCheck');
     fixture.detectChanges();
-    expect(root.querySelector('.dict-answer')?.textContent?.trim()).toBe('');
 
-    const toggle = root.querySelector<HTMLInputElement>('#dictShowImmediate')!;
-    toggle.checked = true;
-    toggle.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
-
-    expect(root.querySelector('.dict-answer .dict-masked')?.textContent).toBe('**');
+    expect(root.querySelector('.dict-answer')?.textContent?.trim()).toBe('One **** approval');
   });
 
-  it('shows the full text when Show full answer is turned on', () => {
-    const { fixture, root } = render();
-    type(fixture, root, 'nope');
+  it('clicking one masked word reveals only that word', () => {
+    const { fixture, root } = render({
+      loadedAt: '2026-08-06T00:00:00Z',
+      topics: [{ id: 'a', name: 'A' }],
+      sentences: [{ id: 's-a1', topicId: 'a', text: 'One more approval' }],
+    });
+    type(fixture, root, 'One approval');
     clicked(root, 'dictCheck');
     fixture.detectChanges();
-    expect(root.querySelector('.dict-answer .dict-masked')?.textContent).toBe('**');
 
-    const toggle = root.querySelector<HTMLInputElement>('#dictShowFull')!;
-    toggle.checked = true;
-    toggle.dispatchEvent(new Event('change'));
+    expect(root.querySelector('.dict-answer')?.textContent?.trim()).toBe('One **** approval');
+
+    const masked = root.querySelector('.dict-answer .dict-masked');
+    expect(masked).not.toBeNull();
+    (masked as HTMLElement).click();
     fixture.detectChanges();
 
+    expect(root.querySelector('.dict-answer')?.textContent?.trim()).toBe('One more approval');
     expect(root.querySelector('.dict-answer .dict-masked')).toBeNull();
-    expect(root.querySelector('.dict-answer')?.textContent?.trim()).toBe('a1');
+  });
+
+  it('the Show answer button reveals all masked words', () => {
+    const { fixture, root } = render({
+      loadedAt: '2026-08-06T00:00:00Z',
+      topics: [{ id: 'a', name: 'A' }],
+      sentences: [{ id: 's-a1', topicId: 'a', text: 'One more approval' }],
+    });
+    type(fixture, root, 'One approval');
+    clicked(root, 'dictCheck');
+    fixture.detectChanges();
+
+    expect(root.querySelector('#dictShowAnswer')).not.toBeNull();
+    clicked(root, 'dictShowAnswer');
+    fixture.detectChanges();
+
+    expect(root.querySelector('.dict-answer')?.textContent?.trim()).toBe('One more approval');
+    expect(root.querySelector('.dict-answer .dict-masked')).toBeNull();
+    expect(root.querySelector('#dictShowAnswer')).toBeNull();
+  });
+
+  it('marks target words that were typed correctly in the masked answer', () => {
+    const { fixture, root } = render();
+    type(fixture, root, 'a1 extra');
+    clicked(root, 'dictCheck');
+    fixture.detectChanges();
+
+    expect(root.querySelector('.dict-verdict')?.classList.contains('incorrect')).toBe(true);
+    expect(root.querySelector('.dict-answer .dict-ok')?.textContent?.trim()).toBe('a1');
+    expect(root.querySelector('.dict-answer .dict-masked')).toBeNull();
+    expect(root.querySelector('.dict-hint')?.textContent).toContain('something extra was added');
+  });
+
+  it('explains an empty incorrect answer separately', () => {
+    const { fixture, root } = render();
+    clicked(root, 'dictCheck');
+    fixture.detectChanges();
+
+    expect(root.querySelector('.dict-typed .dict-typed-wrong')?.textContent?.trim()).toBe('nothing');
+    expect(root.querySelector('.dict-hint')?.textContent).toContain('Nothing was typed');
   });
 
   it('Skip reveals the answer and advances to the next challenge', () => {
@@ -151,16 +221,8 @@ describe('Dictation screen', () => {
     fixture.detectChanges();
     expect(root.querySelector('.dict-verdict')?.classList.contains('incorrect')).toBe(true);
     expect(root.querySelector('.dict-answer')).not.toBeNull();
-  });
-
-  it('the Move-to select jumps to a challenge', () => {
-    const { fixture, root } = render();
-    const select = root.querySelector<HTMLSelectElement>('#dictMoveTo')!;
-    select.value = '2';
-    select.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
-
-    expect(root.querySelector('#dictationCount')?.textContent?.trim()).toBe('3 / 3');
+    expect(root.querySelector('.dict-detail')).toBeNull();
+    expect(root.querySelector('.dict-hint')?.textContent).toContain('Skipped');
   });
 
   it('finishes a timed dictation session when the timer expires', async () => {
@@ -192,43 +254,72 @@ describe('Dictation screen', () => {
   });
 });
 
-describe('Dictation retry until five stars', () => {
-  it('offers a Repeat toggle that updates the preference', () => {
-    const { fixture, root } = render();
-    const repeat = root.querySelector<HTMLButtonElement>('#dictRepeat')!;
-    expect(repeat.getAttribute('aria-pressed')).toBe('false');
-
-    repeat.click();
-    fixture.detectChanges();
-
-    expect(repeat.getAttribute('aria-pressed')).toBe('true');
-    expect(TestBed.inject(SettingsStore).repeatUntilFive()).toBe(true);
-  });
-
-  it('shows Try again after an incorrect check only while Repeat is on', () => {
+describe('Dictation retry', () => {
+  it('always offers Try again and Skip after an incorrect check', () => {
     const { fixture, root } = render();
     type(fixture, root, 'nope');
     clicked(root, 'dictCheck');
     fixture.detectChanges();
-    expect(root.querySelector('#dictRetry')).toBeNull();
 
-    clicked(root, 'dictRepeat');
-    fixture.detectChanges();
     expect(root.querySelector('#dictRetry')).not.toBeNull();
+    expect(root.querySelector('#dictSkip')).not.toBeNull();
   });
 
-  it('Try again clears the verdict and input but stays on the same challenge', () => {
-    const { fixture, root } = render();
-    clicked(root, 'dictRepeat');
+  it('Try again keeps the previous feedback visible, reopens the input, and replays', () => {
+    const { fixture, root, speak } = render();
     type(fixture, root, 'nope');
     clicked(root, 'dictCheck');
     fixture.detectChanges();
+    speak.mockClear();
 
     clicked(root, 'dictRetry');
     fixture.detectChanges();
 
     expect(root.querySelector('#dictationCount')?.textContent?.trim()).toBe('1 / 3');
-    expect(root.querySelector('.dict-verdict')).toBeNull();
+    expect(root.querySelector('.dict-previous')?.textContent?.trim()).toBe('Previous attempt');
+    expect(root.querySelector('.dict-verdict')?.textContent?.trim()).toBe('Incorrect');
+    expect(root.querySelector('.dict-answer .dict-masked')?.textContent).toBe('**');
+    expect(root.querySelector('.dict-detail-label')?.textContent?.trim()).toBe('You typed');
+    expect(root.querySelector('.dict-hint')?.textContent).toContain('0 of 1 words match');
+    expect(root.querySelector('#dictRetry')).toBeNull();
+    expect(root.querySelector('#dictCheck')).not.toBeNull();
     expect(root.querySelector<HTMLInputElement>('#dictInput')?.value).toBe('');
+    expect(speak).toHaveBeenCalledWith('a1', expect.any(Object));
+  });
+
+  it('a new check replaces the previous attempt feedback', () => {
+    const { fixture, root } = render();
+    type(fixture, root, 'nope');
+    clicked(root, 'dictCheck');
+    fixture.detectChanges();
+    clicked(root, 'dictRetry');
+    fixture.detectChanges();
+
+    type(fixture, root, 'a1');
+    clicked(root, 'dictCheck');
+    fixture.detectChanges();
+
+    expect(root.querySelector('.dict-verdict')?.classList.contains('correct')).toBe(true);
+    expect(root.querySelector('.dict-previous')).toBeNull();
+    expect(root.querySelector('#dictInput')).toBeNull();
+  });
+
+  it('Enter on an incorrect verdict triggers Try again', () => {
+    const { fixture, root, speak } = render();
+    type(fixture, root, 'nope');
+    clicked(root, 'dictCheck');
+    fixture.detectChanges();
+    speak.mockClear();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+
+    expect(root.querySelector('#dictationCount')?.textContent?.trim()).toBe('1 / 3');
+    expect(root.querySelector('.dict-previous')?.textContent?.trim()).toBe('Previous attempt');
+    expect(root.querySelector('.dict-verdict')?.textContent?.trim()).toBe('Incorrect');
+    expect(root.querySelector('#dictRetry')).toBeNull();
+    expect(root.querySelector('#dictCheck')).not.toBeNull();
+    expect(root.querySelector<HTMLInputElement>('#dictInput')?.value).toBe('');
+    expect(speak).toHaveBeenCalledWith('a1', expect.any(Object));
   });
 });
