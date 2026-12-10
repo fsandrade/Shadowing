@@ -110,7 +110,14 @@ export class Dictation {
   protected onKeydown(e: KeyboardEvent): void {
     const target = e.target as HTMLElement | null;
     if (target && /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName)) { return; }
-    if (e.key !== 'Enter' || e.altKey || e.ctrlKey || e.metaKey || e.repeat) { return; }
+    // Ctrl+R triggers replay
+    if (e.ctrlKey && e.key.toLowerCase() === 'r') {
+      e.preventDefault();
+      this.onReplay();
+      return;
+    }
+    // Original Enter handling
+    if (e.key !== 'Enter' || e.altKey || e.metaKey || e.repeat) { return; }
 
     if (this.status() === 'incorrect' && !this.retrying()) {
       e.preventDefault();
