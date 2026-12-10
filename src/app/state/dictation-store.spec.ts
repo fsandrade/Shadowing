@@ -57,60 +57,44 @@ describe('DictationStore', () => {
     expect(store.status(0)).toBe('todo');
   });
 
-  it('marks an exact typed match correct and reveals it when show-answer-immediately', () => {
+  it('marks an exact typed match correct', () => {
     const { store } = setup();
     expect(store.check('a1')).toBe('correct');
     expect(store.status(0)).toBe('correct');
-    expect(store.revealed().has(0)).toBe(true);
   });
 
-  it('marks a mismatch (or empty) incorrect and masks the answer', () => {
+  it('marks a mismatch (or empty) incorrect and keeps the submitted answer', () => {
     const { store } = setup();
-    store.showAnswerImmediately.set(false);
     expect(store.check('nothing typed')).toBe('incorrect');
     expect(store.status(0)).toBe('incorrect');
-    expect(store.revealed().has(0)).toBe(false);
+    expect(store.answerAt(0)).toBe('nothing typed');
+    expect(store.hasAnswer(0)).toBe(true);
+
+    store.next();
+    expect(store.check('')).toBe('incorrect');
+    expect(store.answerAt(1)).toBe('');
+    expect(store.hasAnswer(1)).toBe(true);
   });
 
-  it('skip reveals and advances even early', () => {
+  it('skip marks incorrect and advances even early', () => {
     const { store } = setup();
     store.skip();
     expect(store.status(0)).toBe('incorrect');
-    expect(store.revealed().has(0)).toBe(true);
+    expect(store.hasAnswer(0)).toBe(false);
     expect(store.index()).toBe(1);
   });
 
-  it('next wraps and back clamps at zero; goTo jumps', () => {
+  it('next wraps and back clamps at zero', () => {
     const { store } = setup();
     store.next(); store.next(); store.next();
     expect(store.index()).toBe(0);
     store.back();
     expect(store.index()).toBe(0);
-    store.goTo(2);
-    expect(store.index()).toBe(2);
   });
 
   it('challenge text comes from the practice lines', () => {
     const { store } = setup();
     expect(store.lines()).toEqual(['a1', 'a2', 'a3']);
-  });
-
-  it('retry clears the verdict and reveal without recording another attempt', () => {
-    const { store, coordinator } = setup();
-    store.showAnswerImmediately.set(true);
-    store.check('nope');
-    store.showFull.set(true);
-    coordinator.flush(0);
-    expect(scheduled()).toHaveLength(1);
-
-    store.retry();
-    coordinator.flush(0);
-
-    expect(store.status(0)).toBe('todo');
-    expect(store.revealed().has(0)).toBe(false);
-    expect(store.showFull()).toBe(false);
-    expect(store.index()).toBe(0);
-    expect(scheduled()).toHaveLength(1);
   });
 
   it('rates a checked answer from correctness through the coordinator', async () => {

@@ -1,4 +1,4 @@
-import { computed, effect, inject, Injectable, signal } from '@angular/core';
+import { effect, inject, Injectable, signal } from '@angular/core';
 import { stripTags } from '../core/text';
 import { isTypingCorrect } from '../core/typing';
 import { AttemptCoordinator } from '../data/attempt-coordinator';
@@ -19,16 +19,9 @@ export class DictationStore {
   readonly index = this.practice.index;
 
   readonly statuses = signal<ReadonlyMap<number, ChallengeStatus>>(new Map());
-  readonly revealed = signal<ReadonlySet<number>>(new Set());
-  readonly showAnswerImmediately = signal(true);
-  readonly showFull = signal(false);
+  readonly answers = signal<ReadonlyMap<number, string>>(new Map());
 
   constructor() {
-    
-    
-    
-    
-    
     effect(() => {
       this.flow.kind();
       this.lines();
@@ -37,6 +30,10 @@ export class DictationStore {
   }
 
   status(i: number): ChallengeStatus { return this.statuses().get(i) ?? 'todo'; }
+
+  answerAt(i: number): string { return this.answers().get(i) ?? ''; }
+
+  hasAnswer(i: number): boolean { return this.answers().has(i); }
 
   textAt(i: number): string {
     const line = this.lines()[i] ?? '';
@@ -52,11 +49,9 @@ export class DictationStore {
     statuses.set(i, correct ? 'correct' : 'incorrect');
     this.statuses.set(statuses);
 
-    if (correct || this.showAnswerImmediately()) {
-      const revealed = new Set(this.revealed());
-      revealed.add(i);
-      this.revealed.set(revealed);
-    }
+    const answers = new Map(this.answers());
+    answers.set(i, typed);
+    this.answers.set(answers);
 
     this.timer.countSpoken(i);
     this.timer.recordStars(i, correct ? 5 : 0);
@@ -79,38 +74,14 @@ export class DictationStore {
     const statuses = new Map(this.statuses());
     statuses.set(i, 'incorrect');
     this.statuses.set(statuses);
-    const revealed = new Set(this.revealed());
-    revealed.add(i);
-    this.revealed.set(revealed);
     this.next();
-  }
-
-  revealFull(): void {
-    const i = this.index();
-    const revealed = new Set(this.revealed());
-    revealed.add(i);
-    this.revealed.set(revealed);
-  }
-
-  retry(): void {
-    const i = this.index();
-    const statuses = new Map(this.statuses());
-    statuses.delete(i);
-    this.statuses.set(statuses);
-
-    const revealed = new Set(this.revealed());
-    revealed.delete(i);
-    this.revealed.set(revealed);
-
-    this.showFull.set(false);
   }
 
   reset(): void {
     this.statuses.set(new Map());
-    this.revealed.set(new Set());
+    this.answers.set(new Map());
   }
 
-  goTo(i: number): void { this.practice.goTo(i); }
   next(): void { this.practice.advance(); }
   back(): void { this.practice.back(); }
 }
