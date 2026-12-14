@@ -5,7 +5,7 @@ import { installFakeAudio } from './helpers/fake-audio';
 import { DECK_SENTENCE_IDS } from '../src/app/data/corpus-meta';
 import { localDay } from '../src/app/core/days';
 
-const TOPIC_COUNT = 25;
+const TOPIC_COUNT = 8;
 const DAY_MS = 86_400_000;
 
 async function installFakeSpeech(page: Page): Promise<void> {
@@ -103,7 +103,7 @@ function v4Progress(
   unlockIds: readonly string[] = [],
   overrides: Record<string, unknown> = {},
 ) {
-  const topicId = unlockIds.length ? 'nuance-debate' : null;
+  const topicId = unlockIds.length ? 'opinions-disagreement-persuasion' : null;
   return {
     version: 4,
     sentences,
@@ -263,7 +263,7 @@ test('a banner can be dismissed with its close button', async ({ page }) => {
 test('starting on one topic narrows the list and renumbers from one', async ({ page }) => {
   installFakeAudio(page);
   await seedSrsSettings(page, { srsDailyNewLimit: 60 });
-  await gotoApp(page, { topic: 'restaurants' });
+  await gotoApp(page, { topic: 'everyday-life' });
 
   await expect(page.locator('.lines p')).toHaveCount(20);
   await expect(page.locator('.lines p .num').first()).toHaveText('1');
@@ -598,7 +598,7 @@ test('a failed sentence stays and graduating one unlocks another', async ({ page
     srsInitialLearningMinutes: 0,
     srsSecondLearningIntervalDays: 0,
   });
-  await gotoApp(page, { activity: 'speaking', topic: 'nuance-debate' });
+  await gotoApp(page, { activity: 'speaking', topic: 'opinions-disagreement-persuasion' });
 
   const waitForAttempt = (rating: 'again' | 'good', count: number) => page.waitForFunction(
     ({ r, n }) => {
@@ -632,20 +632,22 @@ test('a failed sentence stays and graduating one unlocks another', async ({ page
   await waitForAttempt('again', 1);
   await finishSession();
 
-  await startActivity(page, 'speaking', { topic: 'nuance-debate' });
+  await startActivity(page, 'speaking', { topic: 'opinions-disagreement-persuasion' });
   let texts = await page.locator('.lines p .text').allInnerTexts();
   expect(texts).toContain(failedText);
 
   // 2. Three Good ratings graduate a sentence to Review and unlock one more.
   const graduatingText = texts.find((t) => t !== failedText)!;
   for (let i = 1; i <= 3; i++) {
-    if (i > 1) { await startActivity(page, 'speaking', { topic: 'nuance-debate' }); }
+    if (i > 1) {
+      await startActivity(page, 'speaking', { topic: 'opinions-disagreement-persuasion' });
+    }
     await playLine(graduatingText);
     await waitForAttempt('good', i);
     await finishSession();
   }
 
-  await startActivity(page, 'speaking', { topic: 'nuance-debate' });
+  await startActivity(page, 'speaking', { topic: 'opinions-disagreement-persuasion' });
   texts = await page.locator('.lines p .text').allInnerTexts();
   expect(texts).not.toContain(graduatingText);
   expect(texts).toContain(failedText);
@@ -656,11 +658,12 @@ test('a fully reviewed topic has no scheduled work but keeps four counts and ext
   async ({ page }) => {
     installFakeAudio(page);
     await seedSrsSettings(page, { srsDailyNewLimit: 60 });
-    await gotoApp(page, { activity: 'speaking', topic: 'nuance-debate' });
+    await gotoApp(page, { activity: 'speaking', topic: 'opinions-disagreement-persuasion' });
     await expect(page.locator('.lines p')).toHaveCount(20);
 
     const now = Date.now();
-    const attempts = DECK_SENTENCE_IDS['nuance-debate'].flatMap((id, i) => [0, 1, 2].map((n) => ({
+    const ids = DECK_SENTENCE_IDS['opinions-disagreement-persuasion']!;
+    const attempts = ids.flatMap((id, i) => [0, 1, 2].map((n) => ({
       sentenceId: id,
       status: 'scored' as const,
       stars: 5,
@@ -671,13 +674,13 @@ test('a fully reviewed topic has no scheduled work but keeps four counts and ext
 
     await page.locator('[data-kind-id="speaking"]').click();
     await page.locator('#srcCatalog').click();
-    await page.locator('[data-deck-id="nuance-debate"]').click();
+    await page.locator('[data-deck-id="opinions-disagreement-persuasion"]').click();
     await page.locator('.durations [data-min="15"]').click();
 
     await expect(page.locator('.empty-schedule')).toContainText('Nothing scheduled right now');
     await expect(page.locator('#startActivity')).toBeDisabled();
     await expect(page.locator('#extraPractice')).toBeEnabled();
-    const tile = page.locator('[data-deck-id="nuance-debate"]');
+    const tile = page.locator('[data-deck-id="opinions-disagreement-persuasion"]');
     await expect(tile.locator('.deck-count').first()).toHaveText('N 0');
     await expect(tile.locator('.deck-count').nth(1)).toHaveText('L 0');
     await expect(tile.locator('.deck-count').nth(2)).toHaveText('RL 0');
@@ -691,7 +694,7 @@ test('a fully reviewed topic has no scheduled work but keeps four counts and ext
 test('blur hides unspoken lines and persists across reload', async ({ page }) => {
   installFakeAudio(page);
   await installFakeSpeech(page);
-  await gotoApp(page, { activity: 'speaking', topic: 'nuance-debate' });
+  await gotoApp(page, { activity: 'speaking', topic: 'opinions-disagreement-persuasion' });
 
   await expect(page.locator('#blur')).toBeVisible();
   await page.locator('#blur').click();
@@ -720,7 +723,7 @@ test('blur hides unspoken lines and persists across reload', async ({ page }) =>
   })).toBe('none');
 
   await page.reload();
-  await startActivity(page, 'speaking', { topic: 'nuance-debate' });
+  await startActivity(page, 'speaking', { topic: 'opinions-disagreement-persuasion' });
   await expect(page.locator('.lines')).toHaveClass(/blurred/);
   await expect(page.locator('#blur')).toHaveAttribute('aria-pressed', 'true');
 
@@ -731,7 +734,7 @@ test('blur hides unspoken lines and persists across reload', async ({ page }) =>
 test('repeat keeps a below-five line in play and persists', async ({ page }) => {
   installFakeAudio(page);
   await installFakeSpeech(page);
-  await gotoApp(page, { activity: 'speaking', topic: 'nuance-debate' });
+  await gotoApp(page, { activity: 'speaking', topic: 'opinions-disagreement-persuasion' });
 
   await page.evaluate(() => { (window as any).__fakeTranscript = 'garbage'; });
   await page.locator('#play').click();
@@ -748,13 +751,13 @@ test('repeat keeps a below-five line in play and persists', async ({ page }) => 
   }, lineText);
 
   await page.reload();
-  await startActivity(page, 'speaking', { topic: 'nuance-debate' });
+  await startActivity(page, 'speaking', { topic: 'opinions-disagreement-persuasion' });
   await expect(page.locator('#repeat')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('a review-only topic starts without any New sentences', async ({ page }) => {
   installFakeAudio(page);
-  const ids = DECK_SENTENCE_IDS['nuance-debate']!.slice(0, 2);
+  const ids = DECK_SENTENCE_IDS['opinions-disagreement-persuasion']!.slice(0, 2);
   const now = Date.now();
   await seedOnce(page, 'shadowing.progress', v4Progress(
     Object.fromEntries(ids.map((id) => [id, v4Sentence({
@@ -765,9 +768,9 @@ test('a review-only topic starts without any New sentences', async ({ page }) =>
 
   await gotoApp(page, { activity: null });
   await page.locator('[data-kind-id="speaking"]').click();
-  await page.locator('[data-deck-id="nuance-debate"]').click();
+  await page.locator('[data-deck-id="opinions-disagreement-persuasion"]').click();
 
-  const tile = page.locator('[data-deck-id="nuance-debate"]');
+  const tile = page.locator('[data-deck-id="opinions-disagreement-persuasion"]');
   await expect(tile.locator('.deck-count').first()).toHaveText('N 0');
   await expect(tile.locator('.deck-count').nth(3)).toHaveText('R 2');
   await expect(page.locator('.empty-schedule')).toHaveCount(0);
@@ -781,7 +784,7 @@ test('an empty scope explains itself and extra practice leaves the schedule alon
   async ({ page }) => {
     installFakeAudio(page);
     await installFakeSpeech(page);
-    const ids = DECK_SENTENCE_IDS['nuance-debate']!.slice(0, 2);
+    const ids = DECK_SENTENCE_IDS['opinions-disagreement-persuasion']!.slice(0, 2);
     const now = Date.now();
     await seedOnce(page, 'shadowing.progress', v4Progress(
       Object.fromEntries(ids.map((id) => [id, v4Sentence({
@@ -792,7 +795,7 @@ test('an empty scope explains itself and extra practice leaves the schedule alon
 
     await gotoApp(page, { activity: null });
     await page.locator('[data-kind-id="speaking"]').click();
-    await page.locator('[data-deck-id="nuance-debate"]').click();
+    await page.locator('[data-deck-id="opinions-disagreement-persuasion"]').click();
 
     await expect(page.locator('.empty-schedule'))
       .toHaveText('Nothing scheduled right now. Reviews will appear as they become due.');
@@ -821,7 +824,7 @@ test('an empty scope explains itself and extra practice leaves the schedule alon
 
 test('every topic tile shows New, Learning, Relearning and Review counts', async ({ page }) => {
   installFakeAudio(page);
-  const ids = DECK_SENTENCE_IDS['nuance-debate']!.slice(0, 4);
+  const ids = DECK_SENTENCE_IDS['opinions-disagreement-persuasion']!.slice(0, 4);
   const now = Date.now();
   await seedOnce(page, 'shadowing.progress', v4Progress({
     [ids[1]!]: v4Sentence({ sentenceId: ids[1], state: 'learning', dueAt: now - 1 }),
@@ -832,7 +835,7 @@ test('every topic tile shows New, Learning, Relearning and Review counts', async
   await gotoApp(page, { activity: null });
   await page.locator('[data-kind-id="speaking"]').click();
 
-  const tile = page.locator('[data-deck-id="nuance-debate"]');
+  const tile = page.locator('[data-deck-id="opinions-disagreement-persuasion"]');
   await expect(tile.locator('.deck-count')).toHaveText(['N 1', 'L 1', 'RL 1', 'R 1']);
   await expect(tile).toHaveAttribute(
     'aria-label', 'Topic: 1 new, 1 learning, 1 relearning, 1 review',
@@ -861,7 +864,7 @@ test('SRS settings overrides survive a reload', async ({ page }) => {
 test('five Speaking retries produce one scheduling change', async ({ page }) => {
   installFakeAudio(page);
   await installFakeSpeech(page);
-  await gotoApp(page, { activity: 'speaking', topic: 'nuance-debate' });
+  await gotoApp(page, { activity: 'speaking', topic: 'opinions-disagreement-persuasion' });
 
   await expect(page.locator('#repeat')).toBeEnabled();
   await page.locator('#repeat').click();
