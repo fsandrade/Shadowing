@@ -744,7 +744,17 @@ export const DECK_SENTENCE_IDS: Readonly<Record<string, readonly string[]>> = {
     "5681c02f-99d1-5c43-b346-1389dd24806f",
     "9143d518-bb15-5d34-b4f8-5db7c4df27cf",
     "5d57929e-b757-5b27-a209-e46900b5bf43",
-    "b20fbd55-9758-5698-a20b-35fbcebcd4d5"
+    "b20fbd55-9758-5698-a20b-35fbcebcd4d5",
+    "fbe1fc5a-ce24-542f-ab03-6b5e92c775e7",
+    "eb77f8f0-2364-58a2-8328-f920cdf6e7e0",
+    "90cdb9e3-b408-5f9b-8fc7-431c235e1ef3",
+    "b9127370-a989-5da8-af4c-d776832ebf1e",
+    "e4c1c35f-54dc-5d6f-a06c-32a97cd3a8cf",
+    "ce92ecbc-79a0-53e8-9371-23a4bb7aa347",
+    "524d3c14-38da-532f-95d8-ad24ee352c1a",
+    "1146b614-2bb2-54dc-a2bc-f438857dbfd2",
+    "4c5ebdfb-d72f-5f19-a7db-9f5ca4e29d06",
+    "f9374f75-a2d6-53b7-b1d9-62219a43d807"
   ],
   "travel-getting-around": [
     "c65709ac-4142-5397-b2ae-456f74caf1a8",
@@ -1022,7 +1032,17 @@ export const DECK_SENTENCE_IDS: Readonly<Record<string, readonly string[]>> = {
     "2930af15-9df3-5421-97ae-497e1738a0ea",
     "9c132344-82e5-5c4e-b02c-b19576f9dbff",
     "e36100cf-dee1-59cb-a453-c129e089ddde",
-    "ba181a3c-5617-51af-b069-0aff6e32fd1c"
+    "ba181a3c-5617-51af-b069-0aff6e32fd1c",
+    "744f5e1a-3c3a-56b0-825c-9c305116aea9",
+    "eb6e3b55-707b-5e03-b10e-4f37fb6b7e35",
+    "3053d8bc-2af1-5a13-bd41-0dc147b7d1a7",
+    "e79f0ba3-d642-5bbc-9815-1e88473a4c70",
+    "3a903a3b-8837-5554-8928-0c3a1f788c91",
+    "4dea8830-522d-5205-aa5b-8d0df062a5c7",
+    "1409a4c2-f736-5200-9ff2-f8179287ecc0",
+    "15f4ff9c-f6ff-53af-934c-e26cabd71357",
+    "f1831a23-3bf0-5e5d-aa62-6224a51a5a96",
+    "148675f7-1bd0-5f3c-81aa-f1147806096f"
   ],
   "social-casual-conversation": [
     "1aa2dd97-30f1-50ce-860e-3eeaefe1a3f9",
@@ -1540,7 +1560,17 @@ export const DECK_SENTENCE_IDS: Readonly<Record<string, readonly string[]>> = {
     "bc274f45-f26e-511d-a9d4-21b7748a3d23",
     "c65f0704-9e12-5bb3-abcf-a6481fede3d0",
     "631b5704-22dc-5aed-851e-1f0d1f245c00",
-    "44115f92-92e6-5b8e-bc41-3f34c907ca51"
+    "44115f92-92e6-5b8e-bc41-3f34c907ca51",
+    "f0eb38ce-0e50-5199-9fe5-935c7ecb2665",
+    "9dbe5fc1-5a62-58c7-9ed5-da46da5e3ba7",
+    "cc38a7ee-557f-5f34-b2d9-9575a3d8f3f4",
+    "6ea942c2-2753-5aca-a656-4fd55d817c74",
+    "82e0d173-9e90-57f8-9079-4a081750abca",
+    "491943fd-6f71-599b-9aee-d8e0151617e0",
+    "b634e09f-ff67-547d-aace-e8f5070f683c",
+    "dacbfea0-5d51-5134-8a35-ae431e9016e1",
+    "7638b222-fa9c-5999-98d6-d319d2059d9c",
+    "2ff3a63c-34c1-5edc-9a30-71d7f4905ee0"
   ],
   "opinions-disagreement-persuasion": [
     "eea17261-6699-5417-af09-8d873dfec402",
@@ -1662,7 +1692,17 @@ export const DECK_SENTENCE_IDS: Readonly<Record<string, readonly string[]>> = {
     "df76cc01-0544-5bab-a642-946ccf2393d9",
     "25532f6e-1d3c-52ba-bc34-7ca4e70d5d30",
     "19ad6329-c409-5bdc-bd42-22f00f54b482",
-    "7496bb77-4f54-5695-be5c-5ca8aadc5eb5"
+    "7496bb77-4f54-5695-be5c-5ca8aadc5eb5",
+    "df4ebe08-4927-5386-8453-bf6255015ed4",
+    "8a0c42e3-3061-5eca-a65b-d70329c2547b",
+    "a8cb697c-43d0-5447-b6dc-7dea8156a68e",
+    "7eb9b448-1090-5f46-92a4-3de17246a7c1",
+    "fce7e376-7dc4-5f3e-bee7-6ecbc18839a5",
+    "537f5249-cdac-5d3e-b8b1-b5c2f8f45f56",
+    "efa06a65-a83e-54ec-a590-5ddeb37b99f0",
+    "cb52956a-91e9-5abd-af67-ab7e3a68f631",
+    "87643730-84d2-5114-af95-1575624a2524",
+    "4700bb43-6e62-577f-aada-a4c84a46eb3e"
   ],
   "work-professional-communication": [
     "81a18a07-0995-5791-b72c-4d937b81c27d",
@@ -1988,7 +2028,17 @@ export const DECK_SENTENCE_IDS: Readonly<Record<string, readonly string[]>> = {
     "56120826-3891-5a5a-8a54-e17e014d87f0",
     "18149024-529d-5d64-8508-639063a125a7",
     "a7267f21-0f3e-5b03-b3fd-9adc51a77642",
-    "217916da-db13-58c6-ba40-75964bf313bb"
+    "217916da-db13-58c6-ba40-75964bf313bb",
+    "beecb220-087c-5f39-a56f-1edf243554d7",
+    "85cfed08-7637-5c2f-939b-4146b16f68f4",
+    "8c6d15d6-7253-57d5-9d79-aac22c7074cb",
+    "c63f7065-63fd-5a79-a90f-54005a6ec8fd",
+    "d1c57837-4aef-5a8f-bd24-ebd3adaa9388",
+    "6cb235c4-a854-59f7-b762-5dca2f1f6fe9",
+    "45f3d70a-c8fa-5272-ae1f-e44b0630de31",
+    "87e4e07a-cc4c-51e5-8a42-fb651bd87948",
+    "c6d8360d-d7d9-5dc0-841d-0cbac226d39c",
+    "9c42bdda-933c-5eef-89b3-69c31e0c52d1"
   ],
   "problem-solving-decision-making": [
     "7796ce37-d16a-5b51-8b23-1ac693ae95ea",
@@ -2068,7 +2118,17 @@ export const DECK_SENTENCE_IDS: Readonly<Record<string, readonly string[]>> = {
     "2f8597cd-045d-56d1-b257-35f13cddb9f5",
     "10b81922-997d-5a39-8369-f4c2c9b2bf80",
     "a08a386a-5f13-5259-822d-0de37f30e467",
-    "532e9ac5-8d6b-5527-888e-90492dbe2bb8"
+    "532e9ac5-8d6b-5527-888e-90492dbe2bb8",
+    "a9c4db5b-de9a-5786-a83e-51d67ff5f400",
+    "cfdb8475-5037-52c0-a580-828a8a6da116",
+    "4ff368fa-d961-5f94-b0ed-20119bdcf4b5",
+    "c5702546-ddc8-5608-8c84-0e78fb4344ce",
+    "bfb94d38-e43f-5666-a304-050f4737332b",
+    "73f05d69-040f-5c03-b941-32cc0cf2a132",
+    "7f6a8dec-b4be-5d3c-8c44-448c648b7605",
+    "e7551d2d-34c3-538e-a9a9-bf7368cc10f3",
+    "7f15386f-09f0-554e-a00d-651636534ed8",
+    "f08750fa-7dfc-52ba-87ad-c312f2669e1a"
   ],
   "technology-software": [
     "f009498c-1027-577e-8491-ba23090ddda8",
@@ -2184,7 +2244,17 @@ export const DECK_SENTENCE_IDS: Readonly<Record<string, readonly string[]>> = {
     "67ec7ad8-f8b3-5308-ab83-fa55f1621292",
     "9f5787f1-97eb-589b-a2af-6773ddc0d788",
     "204c47b2-3812-5bc8-94c3-f7db62257f7b",
-    "66ae437f-b101-5484-8c15-24fe375de96d"
+    "66ae437f-b101-5484-8c15-24fe375de96d",
+    "a77e6e6f-eae0-52b6-a7d3-6f6f074a3534",
+    "f5e3bc1c-d9d8-5f0d-95e4-73773caa57c4",
+    "5dc37d7a-ae44-5bc6-941b-b90c38e39e6e",
+    "af886b5b-637d-553b-a213-4f27945ed7a2",
+    "e3fc2986-da2c-5ec7-a74a-fa9dde91915b",
+    "834ccb6e-23a3-5a54-8442-0542d3ae12b5",
+    "222f4b79-14a5-5f25-bb65-f2242281d489",
+    "682c0748-0805-5870-bfd2-2a36b3a6ddaf",
+    "4aa29510-00a1-5016-a411-fe6b6ca65405",
+    "e3a8c993-37f8-5a36-8f6a-972500f14351"
   ],
   "education-learning": [
     "15533387-09ec-5c86-9f72-504219fa38a9",
@@ -2285,7 +2355,17 @@ export const DECK_SENTENCE_IDS: Readonly<Record<string, readonly string[]>> = {
     "de0b869e-f2ed-5b21-b5d8-105cfd6a93d1",
     "9d0c8736-378d-53bc-8d3f-d2b4ce40c42c",
     "56930b46-7ec4-5925-be6f-79f4d30579d7",
-    "2726d3a8-ebd7-564c-9ca6-74fea518b74e"
+    "2726d3a8-ebd7-564c-9ca6-74fea518b74e",
+    "4775b167-e270-510e-87c8-1337b6c45ca3",
+    "2fc6f87b-ae0c-58fe-b04d-ad64165e0923",
+    "f7e87daa-c6db-5383-a351-e7789eabda07",
+    "1c272f05-f2c9-534a-8929-b93be97110db",
+    "4c809bd9-20c9-55d7-90f8-714b529dc851",
+    "db016229-56d4-5c7b-81a7-d985cb83e430",
+    "55bf5d90-5e4c-58f7-8989-63f3a92f384a",
+    "59102051-1e73-528e-9dc5-54385fb81074",
+    "beafb444-d2f3-5ad6-97a4-1537efbbb5ac",
+    "786bebf1-db3b-5263-891a-2b92fbcfb7f4"
   ]
 };
 

@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { CORPUS } from './corpus';
 
 const EXPECTED: ReadonlyArray<readonly [string, string, number]> = [
-  ['everyday-life', 'Everyday Life', 745],
-  ['travel-getting-around', 'Travel & Getting Around', 276],
-  ['social-casual-conversation', 'Social & Casual Conversation', 516],
-  ['opinions-disagreement-persuasion', 'Opinions, Disagreement & Persuasion', 120],
-  ['work-professional-communication', 'Work & Professional Communication', 324],
-  ['problem-solving-decision-making', 'Problem Solving & Decision Making', 78],
-  ['technology-software', 'Technology & Software', 114],
-  ['education-learning', 'Education & Learning', 99],
+  ['everyday-life', 'Everyday Life', 755],
+  ['travel-getting-around', 'Travel & Getting Around', 286],
+  ['social-casual-conversation', 'Social & Casual Conversation', 526],
+  ['opinions-disagreement-persuasion', 'Opinions, Disagreement & Persuasion', 130],
+  ['work-professional-communication', 'Work & Professional Communication', 334],
+  ['problem-solving-decision-making', 'Problem Solving & Decision Making', 88],
+  ['technology-software', 'Technology & Software', 124],
+  ['education-learning', 'Education & Learning', 109],
 ];
 
 const allLines = CORPUS.decks.flatMap((d) => d.lines);
@@ -28,8 +28,8 @@ it('has every deck in file order with the right names and counts', () => {
   });
 });
 
-it('has 2272 lines in total', () => {
-  expect(allLines.length).toBe(2272);
+it('has 2352 lines in total', () => {
+  expect(allLines.length).toBe(2352);
 });
 
 describe('markup safety', () => {

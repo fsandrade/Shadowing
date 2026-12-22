@@ -760,7 +760,17 @@ export const CORPUS: AuthoredCorpus = {
         "Do we really have to <b>vacate the apartment</b> this month?",
         "It's worth a little money to <b>make the place your own</b>.",
         "She <b>made the place her own</b> with plants and frames.",
-        "<b>Make it your own</b> — a fresh coat of paint never hurt."
+        "<b>Make it your own</b> — a fresh coat of paint never hurt.",
+        "I usually go to the gym after work because it helps me clear my mind.",
+        "Besides working out, I also enjoy taking my dogs for long walks.",
+        "I was running late, so I decided to take a taxi.",
+        "Even though I was tired, I managed to finish everything I had planned.",
+        "On top of that, I still had to prepare dinner.",
+        "As soon as I get home, I usually take the dogs outside.",
+        "I was going to cook, but I changed my mind because I was too tired.",
+        "Since we moved to Vancouver, we've been trying to explore more of the city.",
+        "Not only does exercising improve my physical health, but it also helps me deal with stress.",
+        "Now that I've settled into my new routine, I have more time to focus on other things."
       ]
     },
     {
@@ -1042,7 +1052,17 @@ export const CORPUS: AuthoredCorpus = {
         "She <b>made the most of the sunshine</b> and washed all the windows.",
         "The weather's <b>turning</b> — I can feel it in my knees.",
         "It looks like the season is <b>turning</b> toward autumn.",
-        "When the leaves turn yellow, you know the year is <b>turning</b>."
+        "When the leaves turn yellow, you know the year is <b>turning</b>.",
+        "We decided to take the SkyTrain because it was faster than driving.",
+        "Although the station was crowded, we managed to get on the train.",
+        "In case we miss the bus, we should check the next departure time.",
+        "As long as we leave early, we should arrive on time.",
+        "The traffic was much worse than expected; therefore, we had to change our plans.",
+        "Instead of taking a taxi, we could use public transportation.",
+        "We got lost along the way, even though we had checked the route beforehand.",
+        "Given that we don't have a car, public transportation is our best option.",
+        "We should book our tickets in advance; otherwise, they might become more expensive.",
+        "All things considered, taking the train was the most convenient option."
       ]
     },
     {
@@ -1564,7 +1584,17 @@ export const CORPUS: AuthoredCorpus = {
         "'You get why I'm annoyed, right?' '<b>Totally</b>.'",
         "'Just hit save before you close it.' '<b>Gotcha</b>.'",
         "'So the meeting moved to three.' '<b>Gotcha</b>, I'll update my calendar.'",
-        "'Turn left after the gas station.' 'Okay, <b>gotcha</b>.'"
+        "'Turn left after the gas station.' 'Okay, <b>gotcha</b>.'",
+        "By the way, have you been to that restaurant before?",
+        "Actually, I was thinking about doing something different this weekend.",
+        "To be honest, I haven't had much time to explore the city.",
+        "Speaking of Vancouver, have you visited any nearby hiking trails?",
+        "As far as I know, they're planning to move next month.",
+        "I see what you mean, but I hadn't thought about it that way.",
+        "Anyway, what were you saying about your new job?",
+        "That's a good point. Having said that, I still think we should give it a try.",
+        "The thing is, I've been so busy lately that I haven't had much time for myself.",
+        "Come to think of it, I haven't seen him since last summer."
       ]
     },
     {
@@ -1690,7 +1720,17 @@ export const CORPUS: AuthoredCorpus = {
         "That whole campaign ended up <b>preaching to the choir</b> and persuading nobody new.",
         "They won the case, but the legal fees made it <b>a pyrrhic victory</b>.",
         "Cutting the team to hit the date would be <b>a pyrrhic victory</b>.",
-        "It felt like <b>a pyrrhic victory</b> — we were right, and it cost us the client."
+        "It felt like <b>a pyrrhic victory</b> — we were right, and it cost us the client.",
+        "From my perspective, working remotely offers more flexibility.",
+        "I understand your point; however, I don't completely agree with your conclusion.",
+        "On the one hand, this approach is cheaper; on the other hand, it might introduce additional risks.",
+        "I would argue that the benefits outweigh the disadvantages.",
+        "Even though I agree with some of your points, I still have a few concerns.",
+        "What I mean is that we should consider the long-term consequences as well.",
+        "That being said, I think there's room for improvement.",
+        "Considering all the available information, I believe this is the best decision.",
+        "I'm not necessarily saying that you're wrong, but I think we're looking at the problem from different perspectives.",
+        "Ultimately, it comes down to what we're trying to achieve."
       ]
     },
     {
@@ -2020,7 +2060,17 @@ export const CORPUS: AuthoredCorpus = {
         "Let's be clear on <b>who owns this</b> before we move on.",
         "I'll <b>keep you in the loop</b> as things develop with the client.",
         "Don't worry — I'll <b>keep you in the loop</b> on any changes to the timeline.",
-        "Can you <b>keep me in the loop</b> on that thread? I want to see how it lands."
+        "Can you <b>keep me in the loop</b> on that thread? I want to see how it lands.",
+        "First of all, I'd like to give you a quick overview of the project.",
+        "In addition to fixing the existing issues, we need to improve the overall architecture.",
+        "As previously discussed, we're going to prioritize the most critical tasks.",
+        "Due to some unexpected dependencies, we've had to adjust the timeline.",
+        "From a technical standpoint, this solution is easier to maintain.",
+        "Having said that, we should consider the potential impact on the business.",
+        "In order to avoid further delays, we need to clarify the requirements.",
+        "As a result, the team was able to deliver the feature ahead of schedule.",
+        "Moving forward, I'd suggest that we establish clearer responsibilities.",
+        "To put things into perspective, we've reduced the processing time by almost 40 percent."
       ]
     },
     {
@@ -2104,7 +2154,17 @@ export const CORPUS: AuthoredCorpus = {
         "That approach was a dead end, so we went <b>back to the drawing board</b>.",
         "There's a lot on our plate, but let's <b>tackle it</b> one thing at a time.",
         "I finally decided to just <b>tackle it</b> head-on instead of putting it off.",
-        "The bug list looks scary, but we can <b>tackle it</b> if we prioritize."
+        "The bug list looks scary, but we can <b>tackle it</b> if we prioritize.",
+        "Before making a decision, we should understand the root cause of the problem.",
+        "Given the current limitations, we need to consider alternative solutions.",
+        "Rather than addressing the symptoms, we should focus on the underlying issue.",
+        "If that's the case, we might need to rethink our original approach.",
+        "One possible solution would be to split the process into smaller steps.",
+        "The main reason why this approach failed is that we didn't consider all the dependencies.",
+        "Once we've gathered enough information, we can evaluate the available options.",
+        "Otherwise, we might end up solving one problem while creating another.",
+        "Taking everything into account, I believe this is the most reasonable approach.",
+        "Regardless of which option we choose, we need to make sure that the solution is sustainable."
       ]
     },
     {
@@ -2224,7 +2284,17 @@ export const CORPUS: AuthoredCorpus = {
         "I should've <b>looped</b> design <b>in</b> earlier — that's on me.",
         "<b>Ping</b> me when the build's green and I'll deploy.",
         "I'll <b>ping</b> her on Slack real quick.",
-        "Just <b>ping</b> the channel if you get stuck."
+        "Just <b>ping</b> the channel if you get stuck.",
+        "We decided to use a message queue because it allows us to process requests asynchronously.",
+        "Although the application works as expected, there are still some performance issues.",
+        "In order to improve scalability, we should consider distributing the workload across multiple instances.",
+        "Whenever a request fails, we should log the error so that we can investigate it later.",
+        "Instead of increasing the server capacity, we could optimize the database queries.",
+        "The main drawback of this approach is that it introduces additional complexity.",
+        "As long as we handle retries properly, the system should remain reliable.",
+        "What we need to keep in mind is that performance and maintainability don't always go hand in hand.",
+        "From an architectural perspective, separating these responsibilities would make the system easier to maintain.",
+        "In the long run, investing in automated testing will help us reduce maintenance costs and prevent regressions."
       ]
     },
     {
@@ -2329,7 +2399,17 @@ export const CORPUS: AuthoredCorpus = {
         "The <b>library</b> closes at ten, so find a desk.",
         "My <b>research paper</b> is due at the end of the month.",
         "He quoted sources from across the <b>research</b> I read.",
-        "The <b>research paper</b> had to be at least thirty pages."
+        "The <b>research paper</b> had to be at least thirty pages.",
+        "I've been trying to improve my English by practising a little every day.",
+        "Although I understand most conversations, I sometimes struggle to express my thoughts naturally.",
+        "The more I practise speaking, the more confident I become.",
+        "One thing I've noticed is that understanding a word doesn't necessarily mean knowing how to use it.",
+        "In other words, I need to focus on using expressions rather than simply memorizing vocabulary.",
+        "Whenever I come across an unfamiliar expression, I try to understand it in context.",
+        "Compared to studying grammar rules, practising complete sentences feels more practical.",
+        "What makes this particularly challenging is that I need to think and speak at the same time.",
+        "Now that I understand the basics, I can focus on more complex sentence structures.",
+        "Ultimately, consistency matters more than studying for several hours once in a while."
       ]
     }
   ]
