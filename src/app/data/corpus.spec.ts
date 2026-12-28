@@ -10,6 +10,7 @@ const EXPECTED: ReadonlyArray<readonly [string, string, number]> = [
   ['problem-solving-decision-making', 'Problem Solving & Decision Making', 88],
   ['technology-software', 'Technology & Software', 124],
   ['education-learning', 'Education & Learning', 109],
+  ['useful-english-vocabulary', 'Useful English Vocabulary', 150],
 ];
 
 const allLines = CORPUS.decks.flatMap((d) => d.lines);
@@ -28,8 +29,8 @@ it('has every deck in file order with the right names and counts', () => {
   });
 });
 
-it('has 2352 lines in total', () => {
-  expect(allLines.length).toBe(2352);
+it('has 2502 lines in total', () => {
+  expect(allLines.length).toBe(2502);
 });
 
 describe('markup safety', () => {
