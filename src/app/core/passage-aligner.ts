@@ -7,39 +7,46 @@ import { normalizeSpeech, starsFor } from './scoring';
  * word changes.
  */
 export interface PendingWord {
-  readonly index: number;              // token index in the transcript
-  readonly token: string;              // normalized token that was applied
-  readonly sentence: number;           // sentence it matched; -1 if it matched none
-  readonly cursorBefore: number;       // state immediately before it was applied
+  readonly index: number; // token index in the transcript
+  readonly token: string; // normalized token that was applied
+  readonly sentence: number; // sentence it matched; -1 if it matched none
+  readonly cursorBefore: number; // state immediately before it was applied
   readonly offsetBefore: number;
   readonly furthestBefore: number;
 }
 
 export interface PassageProgress {
-  readonly cursor: number;                    // sentence currently being read
-  readonly offset: number;                    // next target word to search from in that sentence
-  readonly furthest: number;                  // highest sentence index with a match; -1 before any
-  readonly heard: number;                     // stable transcript tokens already consumed
+  readonly cursor: number; // sentence currently being read
+  readonly offset: number; // next target word to search from in that sentence
+  readonly furthest: number; // highest sentence index with a match; -1 before any
+  readonly heard: number; // stable transcript tokens already consumed
   readonly matched: ReadonlyMap<number, readonly string[]>;
-  readonly pending: PendingWord | null;       // provisional last interim word, if any
+  readonly pending: PendingWord | null; // provisional last interim word, if any
 }
 
 export interface SentenceReading {
   readonly index: number;
   readonly text: string;
-  readonly stars: number | null;   // null when unread or unscorable
+  readonly stars: number | null; // null when unread or unscorable
   readonly read: boolean;
 }
 
 export interface PassageReading {
   readonly sentences: readonly SentenceReading[];
-  readonly reached: number;        // 0..lines.length
+  readonly reached: number; // 0..lines.length
   readonly total: number;
   readonly average: number | null; // one decimal, scored sentences only
 }
 
 const FOLLOW_WINDOW = 8;
 const MAX_JUMP = 2;
+// Character bigram Dice-coefficient threshold for treating a misrecognized
+// word as a substitution of a target word. 0.72 tolerates typos like
+// "beautifol" → "beautiful" but rejects clearly different words.
+const SUBSTITUTION_THRESHOLD = 0.72;
+// At most this many substitutions per sentence are tolerated, so a run of
+// misrecognitions cannot silently swallow an entire sentence.
+const MAX_SUBSTITUTIONS_PER_SENTENCE = 2;
 
 const normalizedLines = new WeakMap<readonly string[], readonly (readonly string[])[]>();
 
@@ -50,6 +57,47 @@ function targetsOf(lines: readonly string[]): readonly (readonly string[])[] {
     normalizedLines.set(lines, target);
   }
   return target;
+}
+
+// Character bigram Dice coefficient: two words are similar when they share
+// most of their two-character sequences. Short words must match exactly.
+function wordIsSimilar(a: string, b: string): boolean {
+  if (a === b) {
+    return true;
+  }
+  if (a.length < 4 || b.length < 4) {
+    return false;
+  }
+  const aBigrams = new Set<string>();
+  for (let i = 0; i < a.length - 1; i++) {
+    aBigrams.add(a.slice(i, i + 2));
+  }
+  let common = 0;
+  for (let i = 0; i < b.length - 1; i++) {
+    if (aBigrams.has(b.slice(i, i + 2))) {
+      common += 1;
+    }
+  }
+  const total = aBigrams.size + Math.max(0, b.length - 1);
+  return total > 0 && (2 * common) / total >= SUBSTITUTION_THRESHOLD;
+}
+
+// Counts how many of the words matched to a sentence are substitutions —
+// transcript tokens that do not appear verbatim in the target sentence.
+function substitutionCount(
+  sentence: number,
+  matched: Map<number, readonly string[]>,
+  target: readonly (readonly string[])[],
+): number {
+  const words = matched.get(sentence) ?? [];
+  const targetWords = target[sentence];
+  let subs = 0;
+  for (const w of words) {
+    if (!targetWords.includes(w)) {
+      subs += 1;
+    }
+  }
+  return subs;
 }
 
 export function createPassageProgress(): PassageProgress {
@@ -91,10 +139,33 @@ export function followPassage(
 
   const apply = (token: string): number => {
     skipEmpty();
-    if (cursor >= target.length) { return -1; }
+    if (cursor >= target.length) {
+      return -1;
+    }
 
     let hit = target[cursor].indexOf(token, offset);
-    if (hit >= offset + FOLLOW_WINDOW) { hit = -1; }
+    if (hit >= offset + FOLLOW_WINDOW) {
+      hit = -1;
+    }
+
+    // Tolerate misrecognized words: when the exact token is not found in the
+    // current sentence, try a fuzzy match against upcoming target words. This
+    // lets "beautifol" stand in for "beautiful" without breaking the reading
+    // flow. Substitutions are capped per sentence so a run of misrecognitions
+    // cannot silently swallow the whole sentence.
+    if (hit < 0) {
+      const subs = substitutionCount(cursor, matched, target);
+      if (subs < MAX_SUBSTITUTIONS_PER_SENTENCE) {
+        const currentTarget = target[cursor];
+        const end = Math.min(currentTarget.length, offset + FOLLOW_WINDOW);
+        for (let j = offset; j < end; j++) {
+          if (wordIsSimilar(token, currentTarget[j])) {
+            hit = j;
+            break;
+          }
+        }
+      }
+    }
 
     // The token may match a future sentence (lookahead jump). Record it there
     // for scoring, but do not move the highlight cursor unless the current
@@ -110,12 +181,17 @@ export function followPassage(
         }
       }
     }
-    if (hit < 0) { return -1; }
+    if (hit < 0) {
+      return -1;
+    }
 
     matched.set(matchedCursor, [...(matched.get(matchedCursor) ?? []), token]);
     if (matchedCursor === cursor) {
       offset = hit + 1;
-      if (offset >= target[cursor].length) { cursor += 1; offset = 0; }
+      if (offset >= target[cursor].length) {
+        cursor += 1;
+        offset = 0;
+      }
     }
     furthest = Math.max(furthest, matchedCursor);
     return matchedCursor;
@@ -128,10 +204,14 @@ export function followPassage(
   const closeEnough = (sentence: number): boolean => {
     const currentTarget = target[sentence];
     const currentMatched = matched.get(sentence) ?? [];
-    if (currentMatched.length >= currentTarget.length) { return true; }
+    if (currentMatched.length >= currentTarget.length) {
+      return true;
+    }
     const missing = currentTarget.length - currentMatched.length;
     const allowed = Math.max(1, Math.ceil(currentTarget.length * 0.2));
-    if (missing > allowed) { return false; }
+    if (missing > allowed) {
+      return false;
+    }
     return furthest > sentence;
   };
 
@@ -149,7 +229,12 @@ export function followPassage(
     let advanced = cursor !== startCursor;
     while (cursor < target.length) {
       const currentTarget = target[cursor];
-      if (currentTarget.length === 0) { cursor += 1; offset = 0; advanced = true; continue; }
+      if (currentTarget.length === 0) {
+        cursor += 1;
+        offset = 0;
+        advanced = true;
+        continue;
+      }
       const currentMatched = matched.get(cursor) ?? [];
       if (closeEnough(cursor)) {
         cursor += 1;
@@ -175,7 +260,9 @@ export function followPassage(
     const changed = current !== pending.token;
     const stillLast = !final && pending.index === spoken.length - 1;
 
-    if (!changed && stillLast) { return progress; }
+    if (!changed && stillLast) {
+      return progress;
+    }
 
     if (changed || pending.index >= spoken.length) {
       cursor = pending.cursorBefore;
@@ -187,9 +274,14 @@ export function followPassage(
         if (words) {
           const copy = words.slice();
           const at = copy.lastIndexOf(pending.token);
-          if (at >= 0) { copy.splice(at, 1); }
-          if (copy.length) { matched.set(pending.sentence, copy); }
-          else { matched.delete(pending.sentence); }
+          if (at >= 0) {
+            copy.splice(at, 1);
+          }
+          if (copy.length) {
+            matched.set(pending.sentence, copy);
+          } else {
+            matched.delete(pending.sentence);
+          }
         }
       }
     } else {
@@ -229,10 +321,7 @@ export function followPassage(
   return { cursor, offset, furthest, heard, matched, pending };
 }
 
-export function readPassage(
-  lines: readonly string[],
-  progress: PassageProgress,
-): PassageReading {
+export function readPassage(lines: readonly string[], progress: PassageProgress): PassageReading {
   const reached = progress.furthest + 1;
   const sentences = lines.map((text, index): SentenceReading => {
     if (index > progress.furthest) {
