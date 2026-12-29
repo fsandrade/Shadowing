@@ -1,4 +1,4 @@
-﻿export default {
+export default {
   import: ['features/support/**/*.ts', 'features/steps/**/*.ts'],
   paths: ['features/**/*.feature'],
   format: ['progress'],

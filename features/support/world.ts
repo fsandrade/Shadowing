@@ -1,4 +1,4 @@
-﻿import { setWorldConstructor, World, type IWorldOptions } from '@cucumber/cucumber';
+import { setWorldConstructor, World, type IWorldOptions } from '@cucumber/cucumber';
 import { chromium, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
 export interface AppWorld extends World {

@@ -1,4 +1,4 @@
-﻿import { After, Before } from '@cucumber/cucumber';
+import { After, Before } from '@cucumber/cucumber';
 import { chromium } from '@playwright/test';
 import type { AppWorld } from './world.js';
 
@@ -9,7 +9,25 @@ Before(async function (this: AppWorld) {
 });
 
 After(async function (this: AppWorld) {
-  await this.page?.close();
-  await this.context?.close();
-  await this.browser?.close();
+  const errors: unknown[] = [];
+
+  const steps: Array<[string, (() => Promise<void>) | undefined]> = [
+    ['page', this.page ? () => this.page.close() : undefined],
+    ['context', this.context ? () => this.context.close() : undefined],
+    ['browser', this.browser ? () => this.browser.close() : undefined],
+  ];
+
+  for (const [name, close] of steps) {
+    if (!close) continue;
+    try {
+      await close();
+    } catch (err) {
+      errors.push(new Error(`Failed to close ${name}: ${String(err)}`));
+    }
+  }
+
+  if (errors.length === 1) throw errors[0];
+  if (errors.length > 1) {
+    throw new AggregateError(errors, 'Failed to clean up Playwright resources after scenario');
+  }
 });
