@@ -5,7 +5,7 @@ import { installFakeAudio } from './helpers/fake-audio';
 import { DECK_SENTENCE_IDS } from '../src/app/data/corpus-meta';
 import { localDay } from '../src/app/core/days';
 
-const TOPIC_COUNT = 8;
+const TOPIC_COUNT = Object.keys(DECK_SENTENCE_IDS).length;
 const DAY_MS = 86_400_000;
 
 async function installFakeSpeech(page: Page): Promise<void> {
