@@ -10,6 +10,8 @@
     "build": "ng build",
     "test": "ng test",
     "test:e2e": "playwright test",
+    "test:bdd": "node tools/run-bdd.mjs",
+    "bdd": "node --import tsx ./node_modules/@cucumber/cucumber/bin/cucumber.js --config cucumber.mjs",
     "gen:corpus-meta": "node tools/generate-corpus-meta.js"
   },
   "dependencies": {
@@ -25,10 +27,12 @@
     "@angular/build": "^22.1.3",
     "@angular/cli": "^22.1.3",
     "@angular/compiler-cli": "^22.1.0",
+    "@cucumber/cucumber": "^11.3.0",
     "@playwright/test": "^1.62.1",
     "@types/node": "^26.1.2",
     "jsdom": "^28.0.0",
     "prettier": "^3.8.1",
+    "tsx": "^4.21.0",
     "typescript": "~6.0.2",
     "vitest": "^4.0.8"
   }
