@@ -1,0 +1,16 @@
+/* Type-check only the BDD feature support/step TypeScript files.
+   These run under `tsx` via Cucumber but were never typechecked on commit.
+   Extends the root tsconfig and relaxes module resolution so the
+   `import ... from './x.js'` style imports resolve to the .ts sources. */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "moduleResolution": "node10",
+    "allowImportingTsExtensions": true,
+    "isolatedModules": false,
+    "ignoreDeprecations": "6.0",
+    "noEmit": true
+  },
+  "include": ["features/**/*.ts"]
+}
