@@ -25,10 +25,7 @@ Then('I see dictation feedback {string}', async function (this: AppWorld, expect
   await expect(verdict).toBeVisible();
   await expect(verdict).toHaveText(expected);
   const isCorrect = expected === 'Correct';
-  await expect(verdict).toHaveClass(/correct/);
-  if (!isCorrect) {
-    await expect(verdict).toHaveClass(/incorrect/);
-  }
+  await expect(verdict).toHaveClass(isCorrect ? /correct/ : /incorrect/);
 });
 
 When('I show the full dictation answer', async function (this: AppWorld) {
