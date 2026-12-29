@@ -13,7 +13,4 @@ node_modules/
 dist/
 .angular/
 
-# Supabase CLI scratch
-supabase/.temp/
-
 .opencode/
