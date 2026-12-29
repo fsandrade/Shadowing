@@ -1,11 +1,17 @@
 import { After, Before } from '@cucumber/cucumber';
 import { chromium } from '@playwright/test';
 import type { AppWorld } from './world.js';
+import { installFakeAudio } from './helpers/fake-audio.js';
+import { installFakeSpeech } from './helpers/fake-speech.js';
 
+// A fresh browser context per scenario isolates localStorage and sessionStorage.
 Before(async function (this: AppWorld) {
   this.browser = await chromium.launch({ headless: true });
   this.context = await this.browser.newContext();
   this.page = await this.context.newPage();
+
+  await installFakeAudio(this.page);
+  await installFakeSpeech(this.page);
 });
 
 After(async function (this: AppWorld) {
