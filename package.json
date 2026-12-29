@@ -12,6 +12,7 @@
     "test:e2e": "playwright test",
     "test:bdd": "node tools/run-bdd.mjs",
     "bdd": "node --import tsx ./node_modules/@cucumber/cucumber/bin/cucumber.js --config cucumber.mjs",
+    "typecheck": "tsc -p tsconfig.bdd.json --noEmit",
     "gen:corpus-meta": "node tools/generate-corpus-meta.js"
   },
   "dependencies": {

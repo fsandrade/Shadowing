@@ -16,7 +16,7 @@ export class CustomWorld extends World implements AppWorld {
 
   constructor(options: IWorldOptions) {
     super(options);
-    this.baseURL = process.env.BASE_URL ?? 'http://localhost:4200';
+    this.baseURL = process.env['BASE_URL'] ?? 'http://localhost:4200';
   }
 }
 

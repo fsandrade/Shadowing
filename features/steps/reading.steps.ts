@@ -21,13 +21,14 @@ When('I paste reading text {string}', async function (this: AppWorld, text: stri
 When('I start reading aloud', async function (this: AppWorld) {
   await this.page.locator('#readingStart').click();
   await expect(this.page.locator('#readingStop')).toBeVisible();
+  // Wait for the fake recognizer to emit the transcript (cursor advances past
+  // the first line => `p.read` appears) before stopping, so `stop()` finalises
+  // into a reviewing result rather than an empty no-speech state
+  // (reading-store.ts:89-104, 138-151, 220-240). Replaces a fixed sleep.
+  await expect(this.page.locator('p.read').first()).toBeVisible();
 });
 
 When('I stop reading aloud', async function (this: AppWorld) {
-  // Let at least one recognition cycle process the fake transcript before
-  // stopping, so finalise produces a reviewing result rather than an empty
-  // no-speech state (reading-store.ts:89-104, 143-161, 220-240).
-  await this.page.waitForTimeout(400);
   await this.page.locator('#readingStop').click();
 });
 
