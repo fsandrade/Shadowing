@@ -27,7 +27,7 @@ export class PracticeStore {
 
   private readonly revealed = signal(FIRST_PAGE);
   private readonly rng = signal<Rng | undefined>(undefined);
-  private readonly queue = signal<readonly Sentence[]>([]);
+  readonly queue = signal<readonly Sentence[]>([]);
 
   readonly index = signal(0);
   readonly extraPractice = signal(false);

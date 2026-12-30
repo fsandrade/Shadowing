@@ -5,6 +5,7 @@ import {
 import { maskedWords, typingCounts, typedWords } from '../core/typing';
 import { PlaybackService } from '../playback/playback-service';
 import { Speaker } from '../platform/speaker';
+import { SentenceHintDirective } from './sentence-hint';
 import { DictationStore } from '../state/dictation-store';
 import { FlowStore } from '../state/flow-store';
 import { PracticeStore } from '../state/practice-store';
@@ -14,7 +15,7 @@ import { VoiceStore } from '../state/voice-store';
 
 @Component({
   selector: 'main[appDictation]',
-  imports: [],
+  imports: [SentenceHintDirective],
   host: {
     class: 'dictation',
     '(document:keydown)': 'onKeydown($event)',
@@ -39,6 +40,12 @@ export class Dictation {
   protected readonly manuallyRevealed = signal<ReadonlyMap<number, Set<number>>>(new Map());
 
   protected readonly status = computed(() => this.store.status(this.store.index()));
+
+  // Hint for the sentence at the given index (catalog sentences only; custom
+  // text has no authored hints).
+  protected sentenceHint(index: number): string | undefined {
+    return this.practice.customActive() ? undefined : this.practice.queue()[index]?.hint;
+  }
 
   protected readonly feedback = computed(() => {
     const i = this.store.index();

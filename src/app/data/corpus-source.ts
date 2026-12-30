@@ -31,17 +31,20 @@ export async function loadContent(seed: string): Promise<Content> {
   const sentences: Sentence[] = [];
 
   for (const deck of DECKS) {
-    const deckSentences = CORPUS.decks.find((d) => d.id === deck.id)?.lines ?? [];
+    const sourceDeck = CORPUS.decks.find((d) => d.id === deck.id);
+    const deckSentences = sourceDeck?.lines ?? [];
     const ids = DECK_SENTENCE_IDS[deck.id] ?? [];
     if (ids.length !== deckSentences.length) {
       throw new Error(`Sentence id count does not match deck "${deck.id}".`);
     }
     deckSentences.forEach((content, i) => {
       const id = ids[i]!;
+      const hint = sourceDeck?.hints?.[String(i)];
       sentences.push({
         id,
         topicId: deck.id,
         text: content,
+        ...(hint !== undefined ? { hint } : {}),
       });
       sentenceIds.set(content, id);
     });

@@ -3,6 +3,7 @@
     [class.current]="$index === practice.index()"
     [class.spoken]="practice.spoken().has($index)"
     (click)="playback.playLine($index)"
+    [appSentenceHint]="practice.customActive() ? undefined : practice.queue()[$index]?.hint"
   ><span class="num">{{ $index + 1 }}</span>@if (practice.customActive()) {<span
       class="text"
     >{{ line }}</span>} @else {<span

@@ -2,6 +2,8 @@ interface AuthoredDeck {
   readonly id: string;
   readonly name: string;
   readonly lines: readonly string[];
+  // Optional per-line hints (translations or explanations), keyed by line index.
+  readonly hints?: Readonly<Record<string, string>>;
 }
 
 interface AuthoredCorpus {
@@ -866,7 +868,19 @@ export const CORPUS: AuthoredCorpus = {
         "We should <b>nip it in the bud</b> before the rumor spreads.",
         "I don't think we <b>see eye to eye</b> on this issue.",
         "You <b>hit the nail on the head</b> with that description."
-      ]
+      ],
+      "hints": {
+        "0": "Apertei o botão de soneca umas quatro vezes esta manhã.",
+        "3": "Quer pegar um café antes da reunião?",
+        "9": "Desculpe, estou atrasado — o trânsito está insano.",
+        "12": "Estou a caminho, chego em cinco!",
+        "15": "Deixa eu só tomar um banho rapidinho.",
+        "21": "Muito desculpa por estar atrasado, não ouvi o alarme.",
+        "36": "Você pode lavar a louça enquanto eu coloco as crianças para dormir?",
+        "40": "Te envio um e-mail logo pela manhã.",
+        "42": "Não me fale antes do café — não sou uma pessoa matinal.",
+        "132": "Estou completamente exausto depois daquele turno duplo."
+      }
     },
     {
       "id": "travel-getting-around",

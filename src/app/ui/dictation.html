@@ -20,7 +20,7 @@
           (click)="revealWord($index)"
           title="Click to reveal this word">{{ word.ok ? word.text : '*'.repeat(word.text.length) }}</span>{{ ' ' }}}
       } @else {
-        <span>{{ store.textAt(store.index()) }}</span>
+        <span appSentenceHint [appSentenceHint]="sentenceHint(store.index())">{{ store.textAt(store.index()) }}</span>
       }
     </div>
     @if (status() === 'incorrect') {

@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { describe, expect, it } from 'vitest';
 import { MicrophoneService } from '../platform/microphone';
 import {
@@ -13,6 +14,7 @@ import { PracticeStore } from '../state/practice-store';
 import { SettingsStore } from '../state/settings-store';
 import { ValidationService } from '../validation/validation-service';
 import { LineList } from './line-list';
+import { SentenceHintDirective } from './sentence-hint';
 import { NO_SHUFFLE, signedOutBackend, storedSettings } from '../testing/catalog';
 import type { Catalog } from '../core/catalog';
 import { RANDOM } from '../platform/rng';
@@ -47,7 +49,7 @@ function fakeRecognizer() {
   };
 }
 
-function render(extra: readonly unknown[] = []) {
+function render(extra: readonly unknown[] = [], catalog: Catalog = DATA) {
   const recognizer = fakeRecognizer();
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
@@ -58,7 +60,7 @@ function render(extra: readonly unknown[] = []) {
         provide: SafeStorage,
         useValue: storedSettings() as unknown as SafeStorage,
       },
-      { provide: CATALOG, useValue: DATA },
+      { provide: CATALOG, useValue: catalog },
       { provide: RANDOM, useValue: NO_SHUFFLE },
       {
         provide: Speaker,
@@ -330,5 +332,74 @@ describe('LineList validator results', () => {
     validation.reset();
     fixture.detectChanges();
     expect(lines.querySelectorAll('.validate-box').length).toBe(0);
+  });
+});
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function hintDirectiveAt(
+  index: number,
+  fixture: ReturnType<typeof render>['fixture'],
+): SentenceHintDirective {
+  const directives = fixture.debugElement.queryAll(By.directive(SentenceHintDirective));
+  return directives[index].injector.get(SentenceHintDirective);
+}
+
+describe('LineList sentence hints', () => {
+  const HINTED_CATALOG: Catalog = {
+    loadedAt: '2026-08-06T00:00:00Z',
+    topics: [{ id: 'a', name: 'A' }],
+    sentences: [
+      { id: 's-0', topicId: 'a', text: 'plain one' },
+      { id: 's-1', topicId: 'a', text: 'with <b>a chunk</b> inside', hint: 'translation here' },
+      { id: 's-2', topicId: 'a', text: 'third' },
+    ],
+  };
+
+  function hintDirectives(fixture: ReturnType<typeof render>['fixture']): SentenceHintDirective[] {
+    return fixture.debugElement
+      .queryAll(By.directive(SentenceHintDirective))
+      .map((d) => d.injector.get(SentenceHintDirective));
+  }
+
+  it('shows the hint after a 400ms hover on a sentence that has one', async () => {
+    const { fixture, practice } = render([], HINTED_CATALOG);
+    practice.selectTopic('a');
+    fixture.detectChanges();
+    const directives = hintDirectives(fixture);
+    const hinted = directives.find((d) => d.appSentenceHint() !== undefined);
+    expect(hinted).toBeDefined();
+    expect(hinted!.appSentenceHint()).toBe('translation here');
+    hinted!.onEnter();
+    await wait(450);
+    expect(document.querySelector('.sentence-hint')?.textContent).toBe('translation here');
+  });
+
+  it('does not show a hint for a sentence without one', async () => {
+    const { fixture, practice } = render([], HINTED_CATALOG);
+    practice.selectTopic('a');
+    fixture.detectChanges();
+    const directives = hintDirectives(fixture);
+    const unHinted = directives.find((d) => d.appSentenceHint() === undefined);
+    expect(unHinted).toBeDefined();
+    unHinted!.onEnter();
+    await wait(450);
+    expect(document.querySelector('.sentence-hint')).toBeNull();
+  });
+
+  it('hides the hint when the pointer leaves the sentence', async () => {
+    const { fixture, practice } = render([], HINTED_CATALOG);
+    practice.selectTopic('a');
+    fixture.detectChanges();
+    const directives = hintDirectives(fixture);
+    const hinted = directives.find((d) => d.appSentenceHint() !== undefined);
+    expect(hinted).toBeDefined();
+    hinted!.onEnter();
+    await wait(450);
+    expect(document.querySelector('.sentence-hint')).not.toBeNull();
+    hinted!.onLeave();
+    expect(document.querySelector('.sentence-hint')).toBeNull();
   });
 });

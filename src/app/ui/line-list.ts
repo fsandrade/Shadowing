@@ -6,11 +6,12 @@ import { PracticeStore } from '../state/practice-store';
 import { SettingsStore } from '../state/settings-store';
 import { ValidationService } from '../validation/validation-service';
 import { ProgressRing } from './progress-ring';
+import { SentenceHintDirective } from './sentence-hint';
 import { ValidateBox } from './validate-box';
 
 @Component({
   selector: 'div[appLineList]',
-  imports: [ProgressRing, ValidateBox],
+  imports: [ProgressRing, SentenceHintDirective, ValidateBox],
   host: {
     class: 'lines',
     id: 'lines',

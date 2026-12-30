@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RANDOM } from '../platform/rng';
 import { Speaker } from '../platform/speaker';
@@ -11,6 +12,15 @@ import { SessionTimerStore } from '../state/session-timer-store';
 import { SettingsStore } from '../state/settings-store';
 import { NO_SHUFFLE, signedOutBackend, storedSettings, TEST_CATALOG } from '../testing/catalog';
 import { Dictation } from './dictation';
+import { SentenceHintDirective } from './sentence-hint';
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function hintDirective(fixture: ReturnType<typeof render>['fixture']): SentenceHintDirective {
+  return fixture.debugElement.query(By.directive(SentenceHintDirective)).injector.get(SentenceHintDirective);
+}
 
 @Component({
   imports: [Dictation],
@@ -239,6 +249,60 @@ describe('Dictation screen', () => {
     expect(root.querySelector('.dict-answer')).not.toBeNull();
     expect(root.querySelector('.dict-detail')).toBeNull();
     expect(root.querySelector('.dict-hint')?.textContent).toContain('Skipped');
+  });
+
+  describe('Dictation sentence hints', () => {
+    it('shows the hint on the revealed sentence after a 400ms hover', async () => {
+      const { fixture, root } = render({
+        loadedAt: '2026-08-06T00:00:00Z',
+        topics: [{ id: 'a', name: 'A' }],
+        sentences: [{ id: 's-a1', topicId: 'a', text: 'a1', hint: 'translation of a1' }],
+      });
+      type(fixture, root, 'a1');
+      clicked(root, 'dictCheck');
+      fixture.detectChanges();
+
+      const directive = hintDirective(fixture);
+      expect(directive.appSentenceHint()).toBe('translation of a1');
+      directive.onEnter();
+      await wait(450);
+      expect(document.querySelector('.sentence-hint')?.textContent).toBe('translation of a1');
+    });
+
+    it('does not show a hint on a sentence that has none', async () => {
+      const { fixture, root } = render({
+        loadedAt: '2026-08-06T00:00:00Z',
+        topics: [{ id: 'a', name: 'A' }],
+        sentences: [{ id: 's-a1', topicId: 'a', text: 'a1' }],
+      });
+      type(fixture, root, 'a1');
+      clicked(root, 'dictCheck');
+      fixture.detectChanges();
+
+      const directive = hintDirective(fixture);
+      expect(directive.appSentenceHint()).toBeUndefined();
+      directive.onEnter();
+      await wait(450);
+      expect(document.querySelector('.sentence-hint')).toBeNull();
+    });
+
+    it('hides the hint when the pointer leaves the revealed sentence', async () => {
+      const { fixture, root } = render({
+        loadedAt: '2026-08-06T00:00:00Z',
+        topics: [{ id: 'a', name: 'A' }],
+        sentences: [{ id: 's-a1', topicId: 'a', text: 'a1', hint: 'translation of a1' }],
+      });
+      type(fixture, root, 'a1');
+      clicked(root, 'dictCheck');
+      fixture.detectChanges();
+
+      const directive = hintDirective(fixture);
+      directive.onEnter();
+      await wait(450);
+      expect(document.querySelector('.sentence-hint')).not.toBeNull();
+      directive.onLeave();
+      expect(document.querySelector('.sentence-hint')).toBeNull();
+    });
   });
 
   it('finishes a timed dictation session when the timer expires', async () => {

@@ -892,6 +892,20 @@ main[appDictation] { display: flex; flex-direction: column; gap: 16px; padding: 
   font-size: 14px;
 }
 
+.sentence-hint {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.5;
+  box-shadow: var(--shadow-sm);
+  max-width: 320px;
+  white-space: normal;
+  text-align: left;
+}
+
 main[appDictation] .transport {
   margin-top: auto;
   padding-top: 16px;

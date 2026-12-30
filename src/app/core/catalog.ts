@@ -7,6 +7,9 @@ export interface Sentence {
   readonly id: string;
   readonly topicId: string;
   readonly text: string;
+  // Optional hint: a translation or short explanation of the sentence's meaning.
+  // Absent on sentences that have no hint; existing sentences keep working unchanged.
+  readonly hint?: string;
 }
 
 export interface Catalog {
