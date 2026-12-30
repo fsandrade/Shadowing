@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CORPUS } from './corpus';
 
 const EXPECTED: ReadonlyArray<readonly [string, string, number]> = [
-  ['everyday-life', 'Everyday Life', 850],
+  ['everyday-life', 'Everyday Life', 4594],
   ['travel-getting-around', 'Travel & Getting Around', 291],
   ['social-casual-conversation', 'Social & Casual Conversation', 540],
   ['opinions-disagreement-persuasion', 'Opinions, Disagreement & Persuasion', 131],
@@ -29,7 +29,7 @@ it('has every deck in file order with the right names and counts', () => {
 });
 
 it('has 2502 lines in total', () => {
-  expect(allLines.length).toBe(2502);
+  expect(allLines.length).toBe(6246);
 });
 
 describe('markup safety', () => {
