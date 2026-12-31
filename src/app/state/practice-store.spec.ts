@@ -442,10 +442,12 @@ describe('PracticeStore unlocks', () => {
     const { store } = setupCatalog(catalog);
     store.selectTopic(null);
 
-    expect(store.lines()).toHaveLength(41);
+    // big was explicitly unlocked to 21 (not default-sized), so it stays authoritative.
+    // other was at default initial size (20) and dailyNewLimit is raised, so it expands.
+    expect(store.lines()).toHaveLength(46);
     expect(store.countsFor('big').fresh).toBe(21);
-    expect(store.countsFor('other').fresh).toBe(20);
-    expect(store.countsFor(null).fresh).toBe(41);
+    expect(store.countsFor('other').fresh).toBe(25);
+    expect(store.countsFor(null).fresh).toBe(46);
   });
 });
 

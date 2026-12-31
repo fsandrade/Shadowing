@@ -62,5 +62,7 @@ export function buildSrsQueue(input: {
     }
   }
 
-  return [...orderedReviews, ...orderedSteps, ...allowedNew];
+  const reviewLimit = Math.max(0, config.workloadThreshold);
+  const limitedReviews = orderedReviews.slice(0, reviewLimit);
+  return [...limitedReviews, ...orderedSteps, ...allowedNew];
 }

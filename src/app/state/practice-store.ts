@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { type Sentence, sentencesIn, type Topic, topicsIn } from '../core/catalog';
 import { srsCounts, type SrsCounts } from '../core/srs/counts';
 import { buildSrsQueue } from '../core/srs/queue';
@@ -36,6 +36,14 @@ export class PracticeStore {
 
   constructor() {
     this.rebuildQueue();
+    // Rebuild when SRS settings change so daily-new/workload/step config applies.
+    let lastConfig = untracked(() => this.settings.srsConfig());
+    effect(() => {
+      const config = this.settings.srsConfig();
+      if (config === lastConfig) { return; }
+      lastConfig = config;
+      untracked(() => this.rebuildQueue());
+    });
   }
 
   readonly customActive = computed(() => this.settings.source() === 'custom');
@@ -129,8 +137,20 @@ export class PracticeStore {
     const byId = new Map(scoped.map((sentence) => [sentence.id, sentence]));
     const available: Sentence[] = [];
     for (const [id, group] of groups) {
-      const ids = unlocks.get(id)?.unlockedSentenceIds
-        ?? initialUnlockedIds(group, config.initialUnlockedCount);
+      const stored = unlocks.get(id)?.unlockedSentenceIds;
+      const target = Math.max(0, config.initialUnlockedCount, config.dailyNewLimit);
+      // Expand only legacy default-sized pools when daily-new limit is raised.
+      // This makes the Daily new setting take effect for existing installs without
+      // overriding explicitly sized/persisted unlock pools.
+      const shouldExpand = !!stored
+        && stored.length === config.initialUnlockedCount
+        && target > config.initialUnlockedCount;
+      const baseIds = !stored
+        ? initialUnlockedIds(group, target)
+        : shouldExpand
+          ? initialUnlockedIds(group, target)
+          : stored;
+      const ids = shouldExpand ? new Set<string>([...baseIds, ...stored]) : baseIds;
       for (const sentenceId of ids) {
         const sentence = byId.get(sentenceId);
         if (sentence) { available.push(sentence); }
@@ -160,6 +180,13 @@ export class PracticeStore {
     this.queue.set(this.extraPractice()
       ? shuffle(this.availableFor(this.settings.topicId()), rng)
       : this.scheduledQueue(rng));
+    const total = this.lines().length;
+    if (total === 0) {
+      this.index.set(0);
+      return;
+    }
+    if (this.index() >= total) { this.index.set(total - 1); }
+    if (this.revealed() > total) { this.revealed.set(total); }
   }
 
   private resetProgress(): void {

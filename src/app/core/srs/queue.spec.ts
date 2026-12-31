@@ -156,6 +156,27 @@ describe('buildSrsQueue', () => {
     expect(ids(result)).toContain('new-a');
   });
 
+  it('caps due reviews by workload threshold but keeps steps and new', () => {
+    const reviews = ['r-1', 'r-2', 'r-3', 'r-4'].map(sentence);
+    const step = sentence('step-1');
+    const fresh = sentence('new-a');
+    const progress = new Map<string, SrsProgress>([
+      ...reviews.map((s) => [s.id, progressWith({ sentenceId: s.id, dueAt: now - day })] as const),
+      ['step-1', progressWith({ sentenceId: 'step-1', state: 'learning', dueAt: now - 1000, learningStep: 0 })],
+    ]);
+
+    const result = ids(buildSrsQueue({
+      ...input,
+      sentences: [...reviews, step, fresh],
+      progress,
+      config: { ...DEFAULT_SRS_CONFIG, dailyNewLimit: 5, workloadThreshold: 2 },
+    }));
+
+    expect(result.filter((id) => id.startsWith('r-'))).toHaveLength(2);
+    expect(result).toContain('step-1');
+    expect(result).toContain('new-a');
+  });
+
   it('gives every topic its own new allowance', () => {
     const config = { ...DEFAULT_SRS_CONFIG, dailyNewLimit: 2 };
     const twoTopics = ['a-1', 'a-2', 'a-3', 'b-1', 'b-2'].map((id) => ({
