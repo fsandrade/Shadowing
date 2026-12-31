@@ -40,7 +40,9 @@ export class PracticeStore {
     let lastConfig = untracked(() => this.settings.srsConfig());
     effect(() => {
       const config = this.settings.srsConfig();
-      if (config === lastConfig) { return; }
+      if (config === lastConfig) {
+        return;
+      }
       lastConfig = config;
       untracked(() => this.rebuildQueue());
     });
@@ -63,13 +65,13 @@ export class PracticeStore {
   }
 
   readonly lines = computed<readonly string[]>(() => {
-    if (this.customActive()) { return this.custom.lines(); }
+    if (this.customActive()) {
+      return this.custom.lines();
+    }
     return this.queue().map((s) => s.text);
   });
 
-  readonly visibleLines = computed<readonly string[]>(
-    () => this.lines().slice(0, this.revealed()),
-  );
+  readonly visibleLines = computed<readonly string[]>(() => this.lines().slice(0, this.revealed()));
 
   readonly allRevealed = computed(() => this.revealed() >= this.lines().length);
 
@@ -94,7 +96,9 @@ export class PracticeStore {
   }
 
   revealMore(): void {
-    if (this.allRevealed()) { return; }
+    if (this.allRevealed()) {
+      return;
+    }
     this.revealed.update((n) => Math.min(n + PAGE, this.lines().length));
   }
 
@@ -138,22 +142,16 @@ export class PracticeStore {
     const available: Sentence[] = [];
     for (const [id, group] of groups) {
       const stored = unlocks.get(id)?.unlockedSentenceIds;
-      const target = Math.max(0, config.initialUnlockedCount, config.dailyNewLimit);
-      // Expand only legacy default-sized pools when daily-new limit is raised.
-      // This makes the Daily new setting take effect for existing installs without
-      // overriding explicitly sized/persisted unlock pools.
-      const shouldExpand = !!stored
-        && stored.length === config.initialUnlockedCount
-        && target > config.initialUnlockedCount;
-      const baseIds = !stored
-        ? initialUnlockedIds(group, target)
-        : shouldExpand
-          ? initialUnlockedIds(group, target)
-          : stored;
-      const ids = shouldExpand ? new Set<string>([...baseIds, ...stored]) : baseIds;
+      const target = config.initialUnlockedCount;
+      // Keep the unlocked pool at the configured initial size. The daily-new
+      // limit is applied as a cap on introductions inside the SRS queue, not
+      // as a floor that inflates the pool.
+      const ids = stored ?? initialUnlockedIds(group, target);
       for (const sentenceId of ids) {
         const sentence = byId.get(sentenceId);
-        if (sentence) { available.push(sentence); }
+        if (sentence) {
+          available.push(sentence);
+        }
       }
     }
     return available;
@@ -161,7 +159,9 @@ export class PracticeStore {
 
   private revealThrough(i: number): void {
     const needed = Math.min(i + 1 + LOOKAHEAD, this.lines().length);
-    if (needed > this.revealed()) { this.revealed.set(needed); }
+    if (needed > this.revealed()) {
+      this.revealed.set(needed);
+    }
   }
 
   private scheduledQueue(rng: Rng): readonly Sentence[] {
@@ -177,16 +177,22 @@ export class PracticeStore {
 
   private rebuildQueue(): void {
     const rng = this.rng() ?? this.random;
-    this.queue.set(this.extraPractice()
-      ? shuffle(this.availableFor(this.settings.topicId()), rng)
-      : this.scheduledQueue(rng));
+    this.queue.set(
+      this.extraPractice()
+        ? shuffle(this.availableFor(this.settings.topicId()), rng)
+        : this.scheduledQueue(rng),
+    );
     const total = this.lines().length;
     if (total === 0) {
       this.index.set(0);
       return;
     }
-    if (this.index() >= total) { this.index.set(total - 1); }
-    if (this.revealed() > total) { this.revealed.set(total); }
+    if (this.index() >= total) {
+      this.index.set(total - 1);
+    }
+    if (this.revealed() > total) {
+      this.revealed.set(total);
+    }
   }
 
   private resetProgress(): void {
