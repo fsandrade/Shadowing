@@ -5,7 +5,11 @@ import { SafeStorage } from '../platform/storage';
 import { CATALOG } from './catalog-token';
 import { CustomTopicStore } from './custom-topic-store';
 import { HistoryService } from '../data/history-service';
-import { PROGRESS_KEY, type StoredProgressV4, type StoredSentenceProgress } from '../data/progress-storage';
+import {
+  PROGRESS_KEY,
+  type StoredProgressV4,
+  type StoredSentenceProgress,
+} from '../data/progress-storage';
 import { Clock } from '../platform/clock';
 import { PracticeStore } from './practice-store';
 import { SettingsStore } from './settings-store';
@@ -34,7 +38,10 @@ const UNLOCKED = [
 
 const TWO_TOPIC_CATALOG: Catalog = {
   loadedAt: '2026-11-30T00:00:00Z',
-  topics: [{ id: 'topic-a', name: 'A' }, { id: 'topic-b', name: 'B' }],
+  topics: [
+    { id: 'topic-a', name: 'A' },
+    { id: 'topic-b', name: 'B' },
+  ],
   sentences: [
     ...Array.from({ length: 10 }, (_, i) => ({ id: `a-${i}`, topicId: 'topic-a', text: `a ${i}` })),
     ...Array.from({ length: 10 }, (_, i) => ({ id: `b-${i}`, topicId: 'topic-b', text: `b ${i}` })),
@@ -52,8 +59,15 @@ const SRS_RECORDS: Record<string, Partial<StoredSentenceProgress>> = {
 };
 
 const EXPECTED_QUEUE = [
-  'line 2', 'line 0', 'line 1', 'line 4', 'line 3', 'line 5',
-  'line 6', 'line 7', 'line 20',
+  'line 2',
+  'line 0',
+  'line 1',
+  'line 4',
+  'line 3',
+  'line 5',
+  'line 6',
+  'line 7',
+  'line 20',
 ];
 
 function srsRecord(
@@ -139,10 +153,12 @@ function seedUnlocks(idsByTopic: Record<string, readonly string[]>): void {
     sentences: {},
     days: {},
     newByDay: {},
-    unlocks: Object.fromEntries(Object.entries(idsByTopic).map(([topicId, ids]) => [
-      topicId,
-      { topicId, unlockedSentenceIds: [...ids], lastUnlockedAt: null },
-    ])),
+    unlocks: Object.fromEntries(
+      Object.entries(idsByTopic).map(([topicId, ids]) => [
+        topicId,
+        { topicId, unlockedSentenceIds: [...ids], lastUnlockedAt: null },
+      ]),
+    ),
     scheduledAttempts: [],
     recentAttemptIds: [],
   };
@@ -150,21 +166,23 @@ function seedUnlocks(idsByTopic: Record<string, readonly string[]>): void {
 }
 
 function seedTwoTopics(introduced: readonly string[]): void {
-  const unlocks = Object.fromEntries(['topic-a', 'topic-b'].map((topicId) => [
-    topicId,
-    {
+  const unlocks = Object.fromEntries(
+    ['topic-a', 'topic-b'].map((topicId) => [
       topicId,
-      unlockedSentenceIds: TWO_TOPIC_CATALOG.sentences
-        .filter((s) => s.topicId === topicId)
-        .map((s) => s.id),
-      lastUnlockedAt: null,
-    },
-  ]));
+      {
+        topicId,
+        unlockedSentenceIds: TWO_TOPIC_CATALOG.sentences
+          .filter((s) => s.topicId === topicId)
+          .map((s) => s.id),
+        lastUnlockedAt: null,
+      },
+    ]),
+  );
   const data: StoredProgressV4 = {
     version: 4,
-    sentences: Object.fromEntries(introduced.map((id) => [
-      id, srsRecord(id, { state: 'learning', dueAt: NOW + 60_000 }),
-    ])),
+    sentences: Object.fromEntries(
+      introduced.map((id) => [id, srsRecord(id, { state: 'learning', dueAt: NOW + 60_000 })]),
+    ),
     days: {},
     newByDay: { [localDay(new Date())]: [...introduced] },
     unlocks,
@@ -288,9 +306,12 @@ describe('PracticeStore lines', () => {
 
 describe('PracticeStore progressive rendering', () => {
   const many: Catalog = {
-    loadedAt: '2026-08-06T00:00:00Z',    topics: [{ id: 'big', name: 'Big' }],
+    loadedAt: '2026-08-06T00:00:00Z',
+    topics: [{ id: 'big', name: 'Big' }],
     sentences: Array.from({ length: 200 }, (_, i) => ({
-      id: `s-${String(i).padStart(3, '0')}`, topicId: 'big', text: `line ${i}`,
+      id: `s-${String(i).padStart(3, '0')}`,
+      topicId: 'big',
+      text: `line ${i}`,
     })),
   };
 
@@ -328,7 +349,9 @@ describe('PracticeStore progressive rendering', () => {
 
   it('stops at the end of the list and reports everything revealed', () => {
     const store = withMany();
-    for (let i = 0; i < 10; i++) { store.revealMore(); }
+    for (let i = 0; i < 10; i++) {
+      store.revealMore();
+    }
     expect(store.visibleLines().length).toBe(200);
     expect(store.allRevealed()).toBe(true);
     expect(() => store.revealMore()).not.toThrow();
@@ -389,7 +412,9 @@ describe('PracticeStore unlocks', () => {
     loadedAt: '2026-08-06T00:00:00Z',
     topics: [{ id: 'big', name: 'Big' }],
     sentences: Array.from({ length: 25 }, (_, i) => ({
-      id: `s-${String(i).padStart(3, '0')}`, topicId: 'big', text: `line ${i}`,
+      id: `s-${String(i).padStart(3, '0')}`,
+      topicId: 'big',
+      text: `line ${i}`,
     })),
   };
 
@@ -418,14 +443,20 @@ describe('PracticeStore unlocks', () => {
     expect(store.lines()).toContain('line 20');
     expect(store.lines()).not.toContain('line 21');
     expect(store.countsFor('big')).toEqual({
-      fresh: 21, learning: 0, relearning: 0, review: 0,
+      fresh: 21,
+      learning: 0,
+      relearning: 0,
+      review: 0,
     });
   });
 
   it('counts unlocked lines per topic without leaking unlocks across topics', () => {
     const catalog: Catalog = {
       loadedAt: twentyFive.loadedAt,
-      topics: [{ id: 'big', name: 'Big' }, { id: 'other', name: 'Other' }],
+      topics: [
+        { id: 'big', name: 'Big' },
+        { id: 'other', name: 'Other' },
+      ],
       sentences: [
         ...twentyFive.sentences,
         ...Array.from({ length: 25 }, (_, i) => ({
@@ -443,11 +474,12 @@ describe('PracticeStore unlocks', () => {
     store.selectTopic(null);
 
     // big was explicitly unlocked to 21 (not default-sized), so it stays authoritative.
-    // other was at default initial size (20) and dailyNewLimit is raised, so it expands.
-    expect(store.lines()).toHaveLength(46);
+    // other was at default initial size (20); the pool stays at 20 and the
+    // daily-new limit only caps introductions in the SRS queue.
+    expect(store.lines()).toHaveLength(41);
     expect(store.countsFor('big').fresh).toBe(21);
-    expect(store.countsFor('other').fresh).toBe(25);
-    expect(store.countsFor(null).fresh).toBe(46);
+    expect(store.countsFor('other').fresh).toBe(20);
+    expect(store.countsFor(null).fresh).toBe(41);
   });
 });
 
@@ -459,7 +491,10 @@ describe('PracticeStore SRS queue', () => {
 
     expect(store.lines()).toEqual(EXPECTED_QUEUE);
     expect(store.countsFor('topic-a')).toEqual({
-      fresh: 3, learning: 2, relearning: 1, review: 4,
+      fresh: 3,
+      learning: 2,
+      relearning: 1,
+      review: 4,
     });
 
     seedSrs({ ...SRS_RECORDS, 's-06': { state: 'learning', dueAt: NOW - 1_000 } });
@@ -498,9 +533,7 @@ describe('PracticeStore SRS queue', () => {
 
     const introduced = UNLOCKED.slice(0, 4);
     seedSrs(
-      Object.fromEntries(introduced.map((id) => [
-        id, { state: 'learning', dueAt: NOW + 60_000 },
-      ])),
+      Object.fromEntries(introduced.map((id) => [id, { state: 'learning', dueAt: NOW + 60_000 }])),
       UNLOCKED,
       introduced,
     );
@@ -540,10 +573,7 @@ describe('PracticeStore SRS queue', () => {
   });
 
   it('does not treat a future review as scheduled work', () => {
-    seedSrs(
-      { 's-00': { state: 'review', dueAt: NOW + 86_400_000, intervalDays: 1 } },
-      ['s-00'],
-    );
+    seedSrs({ 's-00': { state: 'review', dueAt: NOW + 86_400_000, intervalDays: 1 } }, ['s-00']);
     const { store } = setupSrs();
     store.selectTopic('topic-a');
 
