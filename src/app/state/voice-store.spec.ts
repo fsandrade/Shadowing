@@ -5,11 +5,12 @@ import { SafeStorage } from '../platform/storage';
 import { SettingsStore } from './settings-store';
 import { VoiceStore } from './voice-store';
 
-const v = (name: string, lang: string) => ({ name, lang } as SpeechSynthesisVoice);
+const v = (name: string, lang: string) => ({ name, lang }) as SpeechSynthesisVoice;
 
 function setup(initial: SpeechSynthesisVoice[], storedVoiceName = '') {
   let voices = initial;
   const listeners: Array<() => void> = [];
+  const speakCalls: string[] = [];
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     providers: [
@@ -24,7 +25,12 @@ function setup(initial: SpeechSynthesisVoice[], storedVoiceName = '') {
         provide: Speaker,
         useValue: {
           voices: () => voices,
+          supported: true,
           onVoicesChanged: (fn: () => void) => void listeners.push(fn),
+          speak: (text: string) => {
+            speakCalls.push(text);
+            return Promise.resolve();
+          },
         } as unknown as Speaker,
       },
     ],
@@ -33,7 +39,10 @@ function setup(initial: SpeechSynthesisVoice[], storedVoiceName = '') {
     store: TestBed.inject(VoiceStore),
     settings: TestBed.inject(SettingsStore),
     fireVoicesChanged: () => listeners.forEach((fn) => fn()),
-    setVoices: (next: SpeechSynthesisVoice[]) => { voices = next; },
+    setVoices: (next: SpeechSynthesisVoice[]) => {
+      voices = next;
+    },
+    speakCalls,
   };
 }
 
@@ -91,5 +100,22 @@ describe('VoiceStore', () => {
     setVoices([v('David', 'en-US')]);
     fireVoicesChanged();
     expect(store.voices().length).toBe(1);
+  });
+
+  it('triggers a silent speak at startup to pre-load voices when empty', () => {
+    const { store, speakCalls } = setup([]);
+    expect(store.voices()).toEqual([]);
+    expect(speakCalls).toEqual(['']);
+  });
+
+  it('populates voices when voiceschanged fires after the silent speak', () => {
+    const { store, setVoices, fireVoicesChanged, speakCalls } = setup([]);
+    expect(speakCalls).toEqual(['']);
+    expect(store.voices()).toEqual([]);
+
+    setVoices([v('David', 'en-US')]);
+    fireVoicesChanged();
+    expect(store.voices().map((x) => x.name)).toEqual(['David']);
+    expect(store.hasEnglish()).toBe(true);
   });
 });
