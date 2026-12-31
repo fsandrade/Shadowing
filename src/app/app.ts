@@ -41,7 +41,7 @@ export class App {
   protected readonly helpOpen = signal(false);
   protected readonly settingsOpen = signal(false);
 
-  protected readonly enabled = computed(
+  public readonly enabled = computed(
     () => this.flow.screen() === 'practice' && this.practice.hasLines() && this.speaker.supported,
   );
 

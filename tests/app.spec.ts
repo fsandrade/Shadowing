@@ -1,6 +1,4 @@
-import {
-  test, expect, gotoApp, startActivity, Page,
-} from './helpers/fixtures';
+import { test, expect, gotoApp, startActivity, Page } from './helpers/fixtures';
 import { installFakeAudio } from './helpers/fake-audio';
 import { DECK_SENTENCE_IDS } from '../src/app/data/corpus-meta';
 import { localDay } from '../src/app/core/days';
@@ -22,7 +20,10 @@ async function installFakeSpeech(page: Page): Promise<void> {
       start(): void {
         const t = (window as any).__fakeTranscript || '';
         if (t) {
-          this.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: t }], { isFinal: true })] });
+          this.onresult?.({
+            resultIndex: 0,
+            results: [Object.assign([{ transcript: t }], { isFinal: true })],
+          });
         }
         this.onend?.();
       }
@@ -38,20 +39,23 @@ async function installFakeSpeech(page: Page): Promise<void> {
 }
 
 async function currentIndex(page: Page): Promise<number> {
-  return page.locator('.lines p')
+  return page
+    .locator('.lines p')
     .evaluateAll((lines) => lines.findIndex((line) => line.classList.contains('current')));
 }
 
 async function openSettings(page: Page): Promise<void> {
   const toggle = page.locator('#settings');
-  if (await toggle.getAttribute('aria-expanded') !== 'true') {
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
     await toggle.click();
   }
   await expect(page.locator('#settingsDrawer')).toHaveClass(/open/);
 
   await page.waitForFunction(() => {
     const el = document.querySelector('#settingsDrawer');
-    if (!el) { return false; }
+    if (!el) {
+      return false;
+    }
     const box = el.getBoundingClientRect();
     return box.right <= window.innerWidth + 0.5;
   });
@@ -64,9 +68,14 @@ async function closeSettings(page: Page): Promise<void> {
 
 /** Seeds storage before boot without overwriting what the app later saves. */
 async function seedOnce(page: Page, key: string, value: unknown): Promise<void> {
-  await page.addInitScript(({ k, v }) => {
-    if (localStorage.getItem(k) === null) { localStorage.setItem(k, JSON.stringify(v)); }
-  }, { k: key, v: value });
+  await page.addInitScript(
+    ({ k, v }) => {
+      if (localStorage.getItem(k) === null) {
+        localStorage.setItem(k, JSON.stringify(v));
+      }
+    },
+    { k: key, v: value },
+  );
 }
 
 async function seedSrsSettings(page: Page, srs: Record<string, number>): Promise<void> {
@@ -109,9 +118,11 @@ function v4Progress(
     sentences,
     days: {},
     newByDay: {},
-    unlocks: topicId ? {
-      [topicId]: { topicId, unlockedSentenceIds: unlockIds, lastUnlockedAt: null },
-    } : {},
+    unlocks: topicId
+      ? {
+          [topicId]: { topicId, unlockedSentenceIds: unlockIds, lastUnlockedAt: null },
+        }
+      : {},
     scheduledAttempts: [],
     recentAttemptIds: [],
     ...overrides,
@@ -149,54 +160,59 @@ test('the chooser offers every activity, every topic and four durations', async 
   await expect(page.locator('#allTopics')).toBeVisible();
   await expect(page.locator('#decks [data-deck-id]')).toHaveCount(TOPIC_COUNT);
   await expect(page.locator('.durations button')).toHaveCount(4);
-  await expect(page.locator('.durations button').first())
-    .toHaveAttribute('title', /minute/i);
+  await expect(page.locator('.durations button').first()).toHaveAttribute('title', /minute/i);
   await expect(page.locator('.durations [data-min="0"]')).toHaveText('Unlimited');
 
   await page.locator('#allTopics').click();
   await expect(page.locator('#startActivity')).toBeEnabled();
 });
 
-test('choosing an activity practises it, finishing shows a summary, back returns to the chooser',
-  async ({ page }) => {
-    installFakeAudio(page);
-    await gotoApp(page, { activity: 'speaking', topic: null, minutes: 5 });
+test('choosing an activity practises it, finishing shows a summary, back returns to the chooser', async ({
+  page,
+}) => {
+  installFakeAudio(page);
+  await gotoApp(page, { activity: 'speaking', topic: null, minutes: 5 });
 
-    await expect(page.locator('#play')).toBeVisible();
-    await expect(page.locator('.check-mode')).toHaveCount(0);
+  await expect(page.locator('#play')).toBeVisible();
+  await expect(page.locator('.check-mode')).toHaveCount(0);
 
-    await page.locator('#play').click();
-    await expect(page.locator('#clock')).not.toHaveText('05:00');
-    await page.locator('#finish').click();
+  await page.locator('#play').click();
+  await expect(page.locator('#clock')).not.toHaveText('05:00');
+  await page.locator('#finish').click();
 
-    await expect(page.locator('.summary-title')).toContainText('Speaking');
-    // Seconds into a 5-minute session: the summary reports the time that was
-    // spent, not the duration that was picked.
-    await expect(page.locator('[data-stat="minutes"]')).toContainText(/\d+ sec/);
-    await expect(page.locator('[data-stat="minutes"]')).not.toContainText('5 min');
-    await expect(page.locator('[data-stat="stars"]')).toHaveCount(0);
+  await expect(page.locator('.summary-title')).toContainText('Speaking');
+  // Seconds into a 5-minute session: the summary reports the time that was
+  // spent, not the duration that was picked.
+  await expect(page.locator('[data-stat="minutes"]')).toContainText(/\d+ sec/);
+  await expect(page.locator('[data-stat="minutes"]')).not.toContainText('5 min');
+  await expect(page.locator('[data-stat="stars"]')).toHaveCount(0);
 
-    await page.locator('#backToChooser').click();
-    await expect(page.locator('#activities')).toBeVisible();
-  });
+  await page.locator('#backToChooser').click();
+  await expect(page.locator('#activities')).toBeVisible();
+});
 
-test('the header keeps its right-hand controls flush right on the chooser and in practice',
-  async ({ page }) => {
-    installFakeAudio(page);
-    await gotoApp(page, { activity: null });
+test('the header keeps its right-hand controls flush right on the chooser and in practice', async ({
+  page,
+}) => {
+  installFakeAudio(page);
+  await gotoApp(page, { activity: null });
 
-    // There is no clock on the chooser - the icon group must still be held
-    // against the right edge rather than collapsing.
-    const headerWidth = await page.locator('header').evaluate((el) => el.getBoundingClientRect().width);
-    const chooserLeft = await page.locator('#settings')
-      .evaluate((el) => el.getBoundingClientRect().left);
-    expect(chooserLeft).toBeGreaterThan(headerWidth / 2);
+  // There is no clock on the chooser - the icon group must still be held
+  // against the right edge rather than collapsing.
+  const headerWidth = await page
+    .locator('header')
+    .evaluate((el) => el.getBoundingClientRect().width);
+  const chooserLeft = await page
+    .locator('#settings')
+    .evaluate((el) => el.getBoundingClientRect().left);
+  expect(chooserLeft).toBeGreaterThan(headerWidth / 2);
 
-    await startActivity(page, 'speaking');
-    const practiceLeft = await page.locator('#settings')
-      .evaluate((el) => el.getBoundingClientRect().left);
-    expect(practiceLeft).toBeGreaterThan(headerWidth / 2);
-  });
+  await startActivity(page, 'speaking');
+  const practiceLeft = await page
+    .locator('#settings')
+    .evaluate((el) => el.getBoundingClientRect().left);
+  expect(practiceLeft).toBeGreaterThan(headerWidth / 2);
+});
 
 test('My text swaps the topic list for the custom editor', async ({ page }) => {
   installFakeAudio(page);
@@ -217,7 +233,9 @@ test('renders a first page of lines and appends more as you scroll', async ({ pa
   const first = await rendered();
   expect(first).toBe(60);
 
-  await page.locator('.lines').evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  await page.locator('.lines').evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
   await expect.poll(rendered).toBeGreaterThan(first);
 });
 
@@ -226,9 +244,10 @@ test('warns about no English voice but keeps the controls enabled', async ({ pag
   await page.addInitScript(() => {
     const media = (navigator as any).mediaDevices;
     if (media) {
-      media.getUserMedia = () => Promise.resolve({
-        getTracks: () => [{ stop: () => {} }],
-      });
+      media.getUserMedia = () =>
+        Promise.resolve({
+          getTracks: () => [{ stop: () => {} }],
+        });
     }
   });
   await gotoApp(page);
@@ -280,88 +299,117 @@ test('clicking a sentence highlights it, even when clicking the number', async (
   await expect(page.locator('.lines p.current .num')).toHaveText('3');
 });
 
-test('the chooser shows both practice panels, and still fits on one screen',
-  async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 700 });
-    installFakeAudio(page);
-    await page.addInitScript(() => {
-      const now = new Date();
-      const at = (daysAgo: number) => new Date(
-        now.getFullYear(), now.getMonth(), now.getDate() - daysAgo, 9,
-      ).toISOString();
-      localStorage.setItem('shadowing.sessions', JSON.stringify([
+test('the chooser shows both practice panels, and still fits on one screen', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 700 });
+  installFakeAudio(page);
+  await page.addInitScript(() => {
+    const now = new Date();
+    const at = (daysAgo: number) =>
+      new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo, 9).toISOString();
+    localStorage.setItem(
+      'shadowing.sessions',
+      JSON.stringify([
         {
-          id: 's-yesterday', activity: 'speaking', deckId: null,
-          startedAt: at(1), plannedDurationMin: 10, endedAt: at(1),
-          elapsedMs: 600_000, practisedMs: 600_000,
-          sentencesPracticed: 2, starsEarned: 6,
+          id: 's-yesterday',
+          activity: 'speaking',
+          deckId: null,
+          startedAt: at(1),
+          plannedDurationMin: 10,
+          endedAt: at(1),
+          elapsedMs: 600_000,
+          practisedMs: 600_000,
+          sentencesPracticed: 2,
+          starsEarned: 6,
         },
         {
-          id: 's-today', activity: 'speaking', deckId: null,
-          startedAt: at(0), plannedDurationMin: 15, endedAt: at(0),
-          elapsedMs: 840_000, practisedMs: 840_000,
-          sentencesPracticed: 3, starsEarned: 14,
+          id: 's-today',
+          activity: 'speaking',
+          deckId: null,
+          startedAt: at(0),
+          plannedDurationMin: 15,
+          endedAt: at(0),
+          elapsedMs: 840_000,
+          practisedMs: 840_000,
+          sentencesPracticed: 3,
+          starsEarned: 14,
         },
-      ]));
-      const attempt = (
-        id: string, sessionId: string, sentenceId: string, stars: number, daysAgo: number,
-      ) => ({
-        id, sessionId, sentenceId, activity: 'speaking', stars,
-        status: 'scored', attemptedAt: at(daysAgo),
-      });
-      localStorage.setItem('shadowing.attempts', JSON.stringify([
+      ]),
+    );
+    const attempt = (
+      id: string,
+      sessionId: string,
+      sentenceId: string,
+      stars: number,
+      daysAgo: number,
+    ) => ({
+      id,
+      sessionId,
+      sentenceId,
+      activity: 'speaking',
+      stars,
+      status: 'scored',
+      attemptedAt: at(daysAgo),
+    });
+    localStorage.setItem(
+      'shadowing.attempts',
+      JSON.stringify([
         attempt('a1', 's-yesterday', 'sentence-3', 3, 1),
         attempt('a2', 's-yesterday', 'sentence-4', 3, 1),
         attempt('a3', 's-today', 'sentence-1', 5, 0),
         attempt('a4', 's-today', 'sentence-2', 5, 0),
         attempt('a5', 's-today', 'sentence-1', 4, 0),
-      ]));
-    });
-    await gotoApp(page, { activity: null });
-
-    const all = page.locator('[data-panel="all"]');
-    await expect(all).toBeVisible();
-    await expect(all.locator('[data-stat="streak"]')).toContainText('2');
-    await expect(all.locator('[data-stat="streak"]')).toContainText('best 2');
-    await expect(all.locator('[data-stat="days"]')).toContainText('2');
-    await expect(all.locator('[data-stat="time"]')).toContainText('24m');
-    await expect(all.locator('[data-stat="sentences"]')).toContainText('5');
-    await expect(all.locator('[data-stat="sentences"]')).toContainText('4 different');
-    await expect(all.locator('[data-stat="average"]')).toContainText('4★');
-
-    const today = page.locator('[data-panel="today"]');
-    await expect(today.locator('[data-stat="time"]')).toContainText('14m');
-    await expect(today.locator('[data-stat="sentences"]')).toContainText('3');
-    await expect(today.locator('[data-stat="sentences"]')).toContainText('2 different');
-    await expect(today.locator('[data-stat="average"]')).toContainText('4.7★');
-    await expect(today.locator('[data-stat="days"]')).toHaveCount(0);
-
-    // Everything on the arrival screen has to be reachable without scrolling.
-    let below = await page.evaluate(() => ['#startActivity', '.panels']
-      .map((sel) => {
-        const el = document.querySelector(sel);
-        return el ? { sel, bottom: Math.round(el.getBoundingClientRect().bottom) } : null;
-      })
-      .filter((x): x is { sel: string; bottom: number } => x !== null)
-      .filter((x) => x.bottom > window.innerHeight));
-    expect(below).toEqual([]);
-
-    // Choosing an activity hands the space to the choices: the panels are what
-    // you read on arrival, and keeping them would push Start off a 720 screen.
-    await page.locator('[data-kind-id="speaking"]').click();
-    await expect(page.locator('#decks [data-deck-id]')).toHaveCount(TOPIC_COUNT);
-    await expect(page.locator('.panels')).toHaveCount(0);
-
-    below = await page.evaluate(() => ['#startActivity', '.durations']
-      .map((sel) => {
-        const el = document.querySelector(sel);
-        return el ? { sel, bottom: Math.round(el.getBoundingClientRect().bottom) } : null;
-      })
-      .filter((x): x is { sel: string; bottom: number } => x !== null)
-      .filter((x) => x.bottom > window.innerHeight));
-
-    expect(below).toEqual([]);
+      ]),
+    );
   });
+  await gotoApp(page, { activity: null });
+
+  const all = page.locator('[data-panel="all"]');
+  await expect(all).toBeVisible();
+  await expect(all.locator('[data-stat="streak"]')).toContainText('2');
+  await expect(all.locator('[data-stat="streak"]')).toContainText('best 2');
+  await expect(all.locator('[data-stat="days"]')).toContainText('2');
+  await expect(all.locator('[data-stat="time"]')).toContainText('24m');
+  await expect(all.locator('[data-stat="sentences"]')).toContainText('5');
+  await expect(all.locator('[data-stat="sentences"]')).toContainText('4 different');
+  await expect(all.locator('[data-stat="average"]')).toContainText('4★');
+
+  const today = page.locator('[data-panel="today"]');
+  await expect(today.locator('[data-stat="time"]')).toContainText('14m');
+  await expect(today.locator('[data-stat="sentences"]')).toContainText('3');
+  await expect(today.locator('[data-stat="sentences"]')).toContainText('2 different');
+  await expect(today.locator('[data-stat="average"]')).toContainText('4.7★');
+  await expect(today.locator('[data-stat="days"]')).toHaveCount(0);
+
+  // Everything on the arrival screen has to be reachable without scrolling.
+  let below = await page.evaluate(() =>
+    ['#startActivity', '.panels']
+      .map((sel) => {
+        const el = document.querySelector(sel);
+        return el ? { sel, bottom: Math.round(el.getBoundingClientRect().bottom) } : null;
+      })
+      .filter((x): x is { sel: string; bottom: number } => x !== null)
+      .filter((x) => x.bottom > window.innerHeight),
+  );
+  expect(below).toEqual([]);
+
+  // Choosing an activity hands the space to the choices: the panels are what
+  // you read on arrival, and keeping them would push Start off a 720 screen.
+  await page.locator('[data-kind-id="speaking"]').click();
+  await expect(page.locator('#decks [data-deck-id]')).toHaveCount(TOPIC_COUNT);
+  await expect(page.locator('.panels')).toHaveCount(0);
+
+  below = await page.evaluate(() =>
+    ['#startActivity', '.durations']
+      .map((sel) => {
+        const el = document.querySelector(sel);
+        return el ? { sel, bottom: Math.round(el.getBoundingClientRect().bottom) } : null;
+      })
+      .filter((x): x is { sel: string; bottom: number } => x !== null)
+      .filter((x) => x.bottom > window.innerHeight),
+  );
+
+  expect(below).toEqual([]);
+});
 
 test('an unlimited session counts up and ends only when the learner finishes', async ({ page }) => {
   installFakeAudio(page);
@@ -390,21 +438,39 @@ test('playback advances lines while the gap ring fills then disappears', async (
   const ring = page.locator('.lines p.current .ring');
   await expect(ring).toBeVisible();
 
-  const drained = () => page.evaluate(() => new Promise<boolean>((resolve) => {
-    const fill = document.querySelector('.lines p.current .ring .ring-fill');
-    if (!fill) { resolve(false); return; }
-    let first: number | null = null;
-    const start = performance.now();
-    const tick = () => {
-      const current = document.querySelector('.lines p.current .ring .ring-fill');
-      const v = Number(current && current.getAttribute('stroke-dashoffset'));
-      if (current !== fill) { resolve(first !== null && v < first); return; }
-      if (first === null) { first = v; }
-      else if (v < first) { resolve(true); return; }
-      if (performance.now() - start < 400) { requestAnimationFrame(tick); } else { resolve(false); }
-    };
-    tick();
-  }));
+  const drained = () =>
+    page.evaluate(
+      () =>
+        new Promise<boolean>((resolve) => {
+          const fill = document.querySelector('.lines p.current .ring .ring-fill');
+          if (!fill) {
+            resolve(false);
+            return;
+          }
+          let first: number | null = null;
+          const start = performance.now();
+          const tick = () => {
+            const current = document.querySelector('.lines p.current .ring .ring-fill');
+            const v = Number(current && current.getAttribute('stroke-dashoffset'));
+            if (current !== fill) {
+              resolve(first !== null && v < first);
+              return;
+            }
+            if (first === null) {
+              first = v;
+            } else if (v < first) {
+              resolve(true);
+              return;
+            }
+            if (performance.now() - start < 400) {
+              requestAnimationFrame(tick);
+            } else {
+              resolve(false);
+            }
+          };
+          tick();
+        }),
+    );
   await expect.poll(drained, { timeout: 8000 }).toBe(true);
 
   await expect(ring).toHaveCount(0);
@@ -458,13 +524,17 @@ test('the chooser fits one screen once an activity is picked', async ({ page }) 
 
   // One screen, three choices, one button: the topic list must not push the
   // duration control and Start below the fold.
-  const below = await page.evaluate(() => ['#decks', '.durations', '#startActivity']
-    .filter((sel) => document.querySelector(sel)!.getBoundingClientRect().bottom
-      > window.innerHeight + 0.5));
+  const below = await page.evaluate(() =>
+    ['#decks', '.durations', '#startActivity'].filter(
+      (sel) =>
+        document.querySelector(sel)!.getBoundingClientRect().bottom > window.innerHeight + 0.5,
+    ),
+  );
   expect(below).toEqual([]);
 
   // It fits because the list gives ground, not because the topics went away.
-  const scrolls = await page.locator('#decks')
+  const scrolls = await page
+    .locator('#decks')
     .evaluate((el) => el.scrollHeight > el.clientHeight + 1);
   expect(scrolls).toBe(true);
 
@@ -473,8 +543,12 @@ test('the chooser fits one screen once an activity is picked', async ({ page }) 
   const overlaps = await page.evaluate(() => {
     const start = document.querySelector('#startActivity')!.getBoundingClientRect();
     const tip = document.querySelector('#snackbar')!.getBoundingClientRect();
-    return start.right > tip.left && tip.right > start.left
-      && start.bottom > tip.top && tip.bottom > start.top;
+    return (
+      start.right > tip.left &&
+      tip.right > start.left &&
+      start.bottom > tip.top &&
+      tip.bottom > start.top
+    );
   });
   expect(overlaps).toBe(false);
 });
@@ -493,16 +567,22 @@ test('mobile shows every topic in a two-column grid, nothing to swipe', async ({
   // Two-column grid tiles: every topic shows at once, no
   // sideways swiping, and both columns are actually laid out.
   const layout = await page.locator('.decks').evaluate((el) => ({
-    tracks: getComputedStyle(el).gridTemplateColumns.split(' ').filter((t) => t.trim()).length,
+    tracks: getComputedStyle(el)
+      .gridTemplateColumns.split(' ')
+      .filter((t) => t.trim()).length,
     scrolls: el.scrollWidth > el.clientWidth + 1,
   }));
   expect(layout.tracks).toBe(2);
   expect(layout.scrolls).toBe(false);
 
   await expect(page.locator('#allTopics .deck-counts')).toBeVisible();
-  const overflowing = await page.locator('#decks button').evaluateAll((buttons) =>
-    buttons.filter((el) => el.scrollWidth > el.clientWidth + 1)
-      .map((el) => el.querySelector('.deck-name')?.textContent?.trim() ?? 'unknown'));
+  const overflowing = await page
+    .locator('#decks button')
+    .evaluateAll((buttons) =>
+      buttons
+        .filter((el) => el.scrollWidth > el.clientWidth + 1)
+        .map((el) => el.querySelector('.deck-name')?.textContent?.trim() ?? 'unknown'),
+    );
   expect(overflowing).toEqual([]);
 
   await page.locator('#allTopics').click();
@@ -518,8 +598,8 @@ test('mobile keeps every control on screen with the settings drawer open', async
   await openSettings(page);
 
   const offscreen = await page.evaluate(() => {
-    const controls = '#play, #next, #finish, #settings, #help'
-      + ', #rate, #slack, #voice, #rateOut, #slackOut';
+    const controls =
+      '#play, #next, #finish, #settings, #help' + ', #rate, #slack, #voice, #rateOut, #slackOut';
     return [...document.querySelectorAll(controls)]
       .filter((el) => el.getBoundingClientRect().right > window.innerWidth + 0.5)
       .map((el) => el.id);
@@ -532,7 +612,9 @@ test('mobile keeps every control on screen with the settings drawer open', async
   expect(overflow).toBe(0);
 });
 
-test('shows a one-time dismissible Edge tip snack bar on non-Edge desktop browsers', async ({ page }) => {
+test('shows a one-time dismissible Edge tip snack bar on non-Edge desktop browsers', async ({
+  page,
+}) => {
   installFakeAudio(page);
   await gotoApp(page);
 
@@ -602,13 +684,14 @@ test('a failed sentence stays and graduating one unlocks another', async ({ page
   });
   await gotoApp(page, { activity: 'speaking', topic: 'opinions-disagreement-persuasion' });
 
-  const waitForAttempt = (rating: 'again' | 'good', count: number) => page.waitForFunction(
-    ({ r, n }) => {
-      const progress = JSON.parse(localStorage.getItem('shadowing.progress') ?? '{}');
-      return (progress.scheduledAttempts ?? []).filter((a: any) => a.rating === r).length >= n;
-    },
-    { r: rating, n: count },
-  );
+  const waitForAttempt = (rating: 'again' | 'good', count: number) =>
+    page.waitForFunction(
+      ({ r, n }) => {
+        const progress = JSON.parse(localStorage.getItem('shadowing.progress') ?? '{}');
+        return (progress.scheduledAttempts ?? []).filter((a: any) => a.rating === r).length >= n;
+      },
+      { r: rating, n: count },
+    );
 
   const finishSession = async () => {
     await page.locator('#finish').click();
@@ -629,7 +712,9 @@ test('a failed sentence stays and graduating one unlocks another', async ({ page
   const initialTexts = await page.locator('.lines p .text').allInnerTexts();
   expect(initialTexts).toHaveLength(20);
   const failedText = initialTexts[0]!;
-  await page.evaluate(() => { (window as any).__fakeTranscript = 'completely wrong words'; });
+  await page.evaluate(() => {
+    (window as any).__fakeTranscript = 'completely wrong words';
+  });
   await page.locator('#play').click();
   await waitForAttempt('again', 1);
   await finishSession();
@@ -656,42 +741,47 @@ test('a failed sentence stays and graduating one unlocks another', async ({ page
   expect(texts.filter((t) => !initialTexts.includes(t))).toHaveLength(1);
 });
 
-test('a fully reviewed topic has no scheduled work but keeps four counts and extra practice',
-  async ({ page }) => {
-    installFakeAudio(page);
-    await seedSrsSettings(page, { srsDailyNewLimit: 60 });
-    await gotoApp(page, { activity: 'speaking', topic: 'opinions-disagreement-persuasion' });
-    await expect(page.locator('.lines p')).toHaveCount(20);
+test('a fully reviewed topic has no scheduled work but keeps four counts and extra practice', async ({
+  page,
+}) => {
+  installFakeAudio(page);
+  await seedSrsSettings(page, { srsDailyNewLimit: 60 });
+  await gotoApp(page, { activity: 'speaking', topic: 'opinions-disagreement-persuasion' });
+  await expect(page.locator('.lines p')).toHaveCount(20);
 
-    const now = Date.now();
-    const ids = DECK_SENTENCE_IDS['opinions-disagreement-persuasion']!;
-    const attempts = ids.flatMap((id, i) => [0, 1, 2].map((n) => ({
+  const now = Date.now();
+  const ids = DECK_SENTENCE_IDS['opinions-disagreement-persuasion']!;
+  const attempts = ids.flatMap((id, i) =>
+    [0, 1, 2].map((n) => ({
       sentenceId: id,
       status: 'scored' as const,
       stars: 5,
       attemptedAt: new Date(now + i * 3 + n).toISOString(),
-    })));
-    await page.evaluate((a) => { localStorage.setItem('shadowing.attempts', JSON.stringify(a)); }, attempts);
-    await page.reload();
+    })),
+  );
+  await page.evaluate((a) => {
+    localStorage.setItem('shadowing.attempts', JSON.stringify(a));
+  }, attempts);
+  await page.reload();
 
-    await page.locator('[data-kind-id="speaking"]').click();
-    await page.locator('#srcCatalog').click();
-    await page.locator('[data-deck-id="opinions-disagreement-persuasion"]').click();
-    await page.locator('.durations [data-min="15"]').click();
+  await page.locator('[data-kind-id="speaking"]').click();
+  await page.locator('#srcCatalog').click();
+  await page.locator('[data-deck-id="opinions-disagreement-persuasion"]').click();
+  await page.locator('.durations [data-min="15"]').click();
 
-    await expect(page.locator('.empty-schedule')).toContainText('Nothing scheduled right now');
-    await expect(page.locator('#startActivity')).toBeDisabled();
-    await expect(page.locator('#extraPractice')).toBeEnabled();
-    const tile = page.locator('[data-deck-id="opinions-disagreement-persuasion"]');
-    await expect(tile.locator('.deck-count').first()).toHaveText('N 0');
-    await expect(tile.locator('.deck-count').nth(1)).toHaveText('L 0');
-    await expect(tile.locator('.deck-count').nth(2)).toHaveText('RL 0');
-    await expect(tile.locator('.deck-count').nth(3)).toHaveText(/^R \d+$/);
+  await expect(page.locator('.empty-schedule')).toContainText('Nothing scheduled right now');
+  await expect(page.locator('#startActivity')).toBeDisabled();
+  await expect(page.locator('#extraPractice')).toBeEnabled();
+  const tile = page.locator('[data-deck-id="opinions-disagreement-persuasion"]');
+  await expect(tile.locator('.deck-count').first()).toHaveText('N 0');
+  await expect(tile.locator('.deck-count').nth(1)).toHaveText('L 0');
+  await expect(tile.locator('.deck-count').nth(2)).toHaveText('RL 0');
+  await expect(tile.locator('.deck-count').nth(3)).toHaveText(/^R \d+$/);
 
-    // We are still on the chooser: no empty session, timer, or mic prompt was started.
-    await expect(page.locator('#activities')).toBeVisible();
-    await expect(page.locator('#clock')).toHaveCount(0);
-  });
+  // We are still on the chooser: no empty session, timer, or mic prompt was started.
+  await expect(page.locator('#activities')).toBeVisible();
+  await expect(page.locator('#clock')).toHaveCount(0);
+});
 
 test('blur hides unspoken lines and persists across reload', async ({ page }) => {
   installFakeAudio(page);
@@ -704,25 +794,39 @@ test('blur hides unspoken lines and persists across reload', async ({ page }) =>
   await expect(page.locator('.lines')).toHaveClass(/blurred/);
 
   // unspoken lines are blurred; hovering a line makes it readable again
-  await expect.poll(() => page.evaluate(() => {
-    const el = document.querySelector('.lines p:nth-child(2) .text');
-    return el ? getComputedStyle(el).filter : null;
-  })).toBe('blur(6px)');
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const el = document.querySelector('.lines p:nth-child(2) .text');
+        return el ? getComputedStyle(el).filter : null;
+      }),
+    )
+    .toBe('blur(6px)');
   await page.locator('.lines p:nth-child(2) .text').hover();
-  await expect.poll(() => page.evaluate(() => {
-    const el = document.querySelector('.lines p:nth-child(2) .text');
-    return el ? getComputedStyle(el).filter : null;
-  })).toBe('none');
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const el = document.querySelector('.lines p:nth-child(2) .text');
+        return el ? getComputedStyle(el).filter : null;
+      }),
+    )
+    .toBe('none');
 
   // a spoken line becomes readable too
   const firstLine = await page.locator('.lines p.current .text').innerText();
-  await page.evaluate((t) => { (window as any).__fakeTranscript = t; }, firstLine);
+  await page.evaluate((t) => {
+    (window as any).__fakeTranscript = t;
+  }, firstLine);
   await page.locator('#play').click();
   await expect(page.locator('.lines p.spoken').first()).toBeVisible();
-  await expect.poll(() => page.evaluate(() => {
-    const el = document.querySelector('.lines p.spoken .text');
-    return el ? getComputedStyle(el).filter : null;
-  })).toBe('none');
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const el = document.querySelector('.lines p.spoken .text');
+        return el ? getComputedStyle(el).filter : null;
+      }),
+    )
+    .toBe('none');
 
   await page.reload();
   await startActivity(page, 'speaking', { topic: 'opinions-disagreement-persuasion' });
@@ -738,7 +842,9 @@ test('repeat keeps a below-five line in play and persists', async ({ page }) => 
   await installFakeSpeech(page);
   await gotoApp(page, { activity: 'speaking', topic: 'opinions-disagreement-persuasion' });
 
-  await page.evaluate(() => { (window as any).__fakeTranscript = 'garbage'; });
+  await page.evaluate(() => {
+    (window as any).__fakeTranscript = 'garbage';
+  });
   await page.locator('#play').click();
 
   // Scoring is on now, so Repeat can be enabled.
@@ -761,12 +867,25 @@ test('a review-only topic starts without any New sentences', async ({ page }) =>
   installFakeAudio(page);
   const ids = DECK_SENTENCE_IDS['opinions-disagreement-persuasion']!.slice(0, 2);
   const now = Date.now();
-  await seedOnce(page, 'shadowing.progress', v4Progress(
-    Object.fromEntries(ids.map((id) => [id, v4Sentence({
-      sentenceId: id, state: 'review', dueAt: now - 1, intervalDays: 1, repetitions: 1,
-    })])),
-    ids,
-  ));
+  await seedOnce(
+    page,
+    'shadowing.progress',
+    v4Progress(
+      Object.fromEntries(
+        ids.map((id) => [
+          id,
+          v4Sentence({
+            sentenceId: id,
+            state: 'review',
+            dueAt: now - 1,
+            intervalDays: 1,
+            repetitions: 1,
+          }),
+        ]),
+      ),
+      ids,
+    ),
+  );
 
   await gotoApp(page, { activity: null });
   await page.locator('[data-kind-id="speaking"]').click();
@@ -782,57 +901,78 @@ test('a review-only topic starts without any New sentences', async ({ page }) =>
   await expect(page.locator('.lines p')).toHaveCount(2);
 });
 
-test('an empty scope explains itself and extra practice leaves the schedule alone',
-  async ({ page }) => {
-    installFakeAudio(page);
-    await installFakeSpeech(page);
-    const ids = DECK_SENTENCE_IDS['opinions-disagreement-persuasion']!.slice(0, 2);
-    const now = Date.now();
-    await seedOnce(page, 'shadowing.progress', v4Progress(
-      Object.fromEntries(ids.map((id) => [id, v4Sentence({
-        sentenceId: id, state: 'review', dueAt: now + DAY_MS, intervalDays: 1,
-      })])),
+test('an empty scope explains itself and extra practice leaves the schedule alone', async ({
+  page,
+}) => {
+  installFakeAudio(page);
+  await installFakeSpeech(page);
+  const ids = DECK_SENTENCE_IDS['opinions-disagreement-persuasion']!.slice(0, 2);
+  const now = Date.now();
+  await seedOnce(
+    page,
+    'shadowing.progress',
+    v4Progress(
+      Object.fromEntries(
+        ids.map((id) => [
+          id,
+          v4Sentence({
+            sentenceId: id,
+            state: 'review',
+            dueAt: now + DAY_MS,
+            intervalDays: 1,
+          }),
+        ]),
+      ),
       ids,
-    ));
+    ),
+  );
 
-    await gotoApp(page, { activity: null });
-    await page.locator('[data-kind-id="speaking"]').click();
-    await page.locator('[data-deck-id="opinions-disagreement-persuasion"]').click();
+  await gotoApp(page, { activity: null });
+  await page.locator('[data-kind-id="speaking"]').click();
+  await page.locator('[data-deck-id="opinions-disagreement-persuasion"]').click();
 
-    await expect(page.locator('.empty-schedule'))
-      .toHaveText('Nothing scheduled right now. Reviews will appear as they become due.');
-    await expect(page.locator('#startActivity')).toBeDisabled();
-    await expect(page.locator('#extraPractice')).toBeEnabled();
+  await expect(page.locator('.empty-schedule')).toHaveText(
+    'Nothing scheduled right now. Reviews will appear as they become due.',
+  );
+  await expect(page.locator('#startActivity')).toBeDisabled();
+  await expect(page.locator('#extraPractice')).toBeEnabled();
 
-    const before = await readProgress(page);
-    await page.locator('#extraPractice').click();
-    await expect(page.locator('.lines p')).toHaveCount(2);
-    const firstLine = await page.locator('.lines p.current .text').innerText();
-    // Four stars keeps the rating 'good' while still scoring the attempt.
-    await page.evaluate((t) => {
-      (window as any).__fakeTranscript = t.trim().split(/\s+/).slice(0, -1).join(' ');
-    }, firstLine);
-    await page.locator('#play').click();
-    await page.waitForFunction(() => {
-      const p = JSON.parse(localStorage.getItem('shadowing.progress') ?? '{}');
-      return (p.scheduledAttempts ?? []).length === 1;
-    });
-
-    const after = await readProgress(page);
-    expect(after.sentences).toEqual(before.sentences);
-    expect(after.newByDay).toEqual(before.newByDay);
-    expect(after.scheduledAttempts[0]).toMatchObject({ extra: true, rating: 'good' });
+  const before = await readProgress(page);
+  await page.locator('#extraPractice').click();
+  await expect(page.locator('.lines p')).toHaveCount(2);
+  const firstLine = await page.locator('.lines p.current .text').innerText();
+  // Four stars keeps the rating 'good' while still scoring the attempt.
+  await page.evaluate((t) => {
+    (window as any).__fakeTranscript = t.trim().split(/\s+/).slice(0, -1).join(' ');
+  }, firstLine);
+  await page.locator('#play').click();
+  await page.waitForFunction(() => {
+    const p = JSON.parse(localStorage.getItem('shadowing.progress') ?? '{}');
+    return (p.scheduledAttempts ?? []).length === 1;
   });
+
+  const after = await readProgress(page);
+  expect(after.sentences).toEqual(before.sentences);
+  expect(after.newByDay).toEqual(before.newByDay);
+  expect(after.scheduledAttempts[0]).toMatchObject({ extra: true, rating: 'good' });
+});
 
 test('every topic tile shows New, Learning, Relearning and Review counts', async ({ page }) => {
   installFakeAudio(page);
   const ids = DECK_SENTENCE_IDS['opinions-disagreement-persuasion']!.slice(0, 4);
   const now = Date.now();
-  await seedOnce(page, 'shadowing.progress', v4Progress({
-    [ids[1]!]: v4Sentence({ sentenceId: ids[1], state: 'learning', dueAt: now - 1 }),
-    [ids[2]!]: v4Sentence({ sentenceId: ids[2], state: 'relearning', dueAt: now - 1 }),
-    [ids[3]!]: v4Sentence({ sentenceId: ids[3], state: 'review', dueAt: now - 1 }),
-  }, ids));
+  await seedOnce(
+    page,
+    'shadowing.progress',
+    v4Progress(
+      {
+        [ids[1]!]: v4Sentence({ sentenceId: ids[1], state: 'learning', dueAt: now - 1 }),
+        [ids[2]!]: v4Sentence({ sentenceId: ids[2], state: 'relearning', dueAt: now - 1 }),
+        [ids[3]!]: v4Sentence({ sentenceId: ids[3], state: 'review', dueAt: now - 1 }),
+      },
+      ids,
+    ),
+  );
 
   await gotoApp(page, { activity: null });
   await page.locator('[data-kind-id="speaking"]').click();
@@ -840,7 +980,8 @@ test('every topic tile shows New, Learning, Relearning and Review counts', async
   const tile = page.locator('[data-deck-id="opinions-disagreement-persuasion"]');
   await expect(tile.locator('.deck-count')).toHaveText(['N 1', 'L 1', 'RL 1', 'R 1']);
   await expect(tile).toHaveAttribute(
-    'aria-label', 'Topic: 1 new, 1 learning, 1 relearning, 1 review',
+    'aria-label',
+    'Topic: 1 new, 1 learning, 1 relearning, 1 review',
   );
 });
 
@@ -857,8 +998,8 @@ test('SRS settings overrides survive a reload', async ({ page }) => {
   await openSettings(page);
   await expect(page.locator('#srsDailyNewLimit')).toHaveValue('3');
   await expect(page.locator('#srsGoodMultiplier')).toHaveValue('2.5');
-  const saved = await page.evaluate(
-    () => JSON.parse(localStorage.getItem('shadowing.settings') ?? '{}'),
+  const saved = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('shadowing.settings') ?? '{}'),
   );
   expect(saved).toMatchObject({ srsDailyNewLimit: 3, srsGoodMultiplier: 2.5 });
 });
@@ -882,18 +1023,25 @@ test('five Speaking retries produce one scheduling change', async ({ page }) => 
   }, lineText);
   await page.locator('#play').click();
 
-  await page.waitForFunction((t) => {
-    const spoken = ((window as any).__spokenText ?? []) as string[];
-    const progress = JSON.parse(localStorage.getItem('shadowing.progress') ?? '{}');
-    return spoken.filter((s) => s === t).length >= 6
-      && (progress.scheduledAttempts ?? []).length === 1;
-  }, lineText, { timeout: 25_000 });
+  await page.waitForFunction(
+    (t) => {
+      const spoken = ((window as any).__spokenText ?? []) as string[];
+      const progress = JSON.parse(localStorage.getItem('shadowing.progress') ?? '{}');
+      return (
+        spoken.filter((s) => s === t).length >= 6 && (progress.scheduledAttempts ?? []).length === 1
+      );
+    },
+    lineText,
+    { timeout: 25_000 },
+  );
 
   const progress = await readProgress(page);
   expect(Object.keys(progress.sentences)).toHaveLength(1);
   expect(progress.scheduledAttempts).toHaveLength(1);
   expect(progress.scheduledAttempts[0]).toMatchObject({
-    rating: 'good', stateAtAttempt: 'new', extra: false,
+    rating: 'good',
+    stateAtAttempt: 'new',
+    extra: false,
   });
   expect(Object.values(progress.newByDay ?? {}).flat()).toEqual([
     progress.scheduledAttempts[0].sentenceId,
@@ -908,7 +1056,11 @@ test('a seeded v3 record migrates on first load and stays idempotent', async ({ 
     version: 3,
     sentences: {
       'old-mastered': {
-        bestStars: 5, lastStars: 5, lastAttemptedAt: at, streak: 1, mastered: true,
+        bestStars: 5,
+        lastStars: 5,
+        lastAttemptedAt: at,
+        streak: 1,
+        mastered: true,
       },
       'old-new': { bestStars: 0, lastStars: 0, lastAttemptedAt: 0, streak: 0, mastered: false },
       'bad-time': { bestStars: 4, lastStars: 4, lastAttemptedAt: 'not-a-date' },
@@ -922,7 +1074,9 @@ test('a seeded v3 record migrates on first load and stays idempotent', async ({ 
   const first = await readProgress(page);
   expect(first.version).toBe(4);
   expect(first.sentences['old-mastered']).toMatchObject({
-    state: 'review', intervalDays: 1, lastAttemptAt: Date.parse(at),
+    state: 'review',
+    intervalDays: 1,
+    lastAttemptAt: Date.parse(at),
   });
   expect(first.sentences['old-new']).toMatchObject({ state: 'learning', lastAttemptAt: null });
   expect(first.sentences['bad-time'].lastAttemptAt).toBeNull();

@@ -26,6 +26,7 @@ function setup(initial: SpeechSynthesisVoice[], storedVoiceName = '') {
           voices: () => voices,
           supported: true,
           onVoicesChanged: (fn: () => void) => void listeners.push(fn),
+          speak: () => Promise.resolve(),
         } as unknown as Speaker,
       },
     ],

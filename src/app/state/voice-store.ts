@@ -10,6 +10,9 @@ export class VoiceStore {
 
   readonly voices = signal<readonly SpeechSynthesisVoice[]>([]);
 
+  /** True once refresh() has successfully populated voices at least once. */
+  readonly voicesLoaded = signal(false);
+
   readonly englishVoices = computed(() => this.voices().filter(isEnglish));
 
   readonly selected = computed(() => pickVoice(this.voices(), this.settings.voiceName()));
@@ -18,6 +21,12 @@ export class VoiceStore {
 
   constructor() {
     this.speaker.onVoicesChanged(() => this.refresh());
+    // Trigger voice loading at startup. On Edge (Android) voices only load on
+    // the first speak(), so fire a silent utterance to populate the voice list
+    // before the user opens settings or starts a session.
+    if (!this.speaker.voices().length && this.speaker.supported) {
+      void this.speaker.speak('', { rate: 1, voice: null });
+    }
   }
 
   refresh(): void {
@@ -26,5 +35,6 @@ export class VoiceStore {
       return;
     }
     this.voices.set(next);
+    this.voicesLoaded.set(true);
   }
 }
