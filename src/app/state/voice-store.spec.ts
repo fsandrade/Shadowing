@@ -105,12 +105,12 @@ describe('VoiceStore', () => {
   it('triggers a silent speak at startup to pre-load voices when empty', () => {
     const { store, speakCalls } = setup([]);
     expect(store.voices()).toEqual([]);
-    expect(speakCalls).toEqual(['']);
+    expect(speakCalls).toEqual([' ']);
   });
 
   it('populates voices when voiceschanged fires after the silent speak', () => {
     const { store, setVoices, fireVoicesChanged, speakCalls } = setup([]);
-    expect(speakCalls).toEqual(['']);
+    expect(speakCalls).toEqual([' ']);
     expect(store.voices()).toEqual([]);
 
     setVoices([v('David', 'en-US')]);
