@@ -221,7 +221,7 @@ test('renders a first page of lines and appends more as you scroll', async ({ pa
   await expect.poll(rendered).toBeGreaterThan(first);
 });
 
-test('warns and disables the controls when no English voice is available', async ({ page }) => {
+test('warns about no English voice but keeps the controls enabled', async ({ page }) => {
   installFakeAudio(page, { voices: [{ name: 'Maria', lang: 'pt-BR' }] });
   await page.addInitScript(() => {
     const media = (navigator as any).mediaDevices;
@@ -235,8 +235,10 @@ test('warns and disables the controls when no English voice is available', async
 
   await expect(page.locator('#banner')).toBeVisible();
   await expect(page.locator('#banner')).toContainText(/no english voice/i);
-  await expect(page.locator('#play')).toBeDisabled();
-  await expect(page.locator('#next')).toBeDisabled();
+  // Controls stay enabled: the first speak() loads voices on Edge (Android),
+  // and the learner can try even if no English voice is installed yet.
+  await expect(page.locator('#play')).toBeEnabled();
+  await expect(page.locator('#next')).toBeEnabled();
 });
 
 test('warns about the audio on the chooser, before an activity is picked', async ({ page }) => {
