@@ -62,15 +62,21 @@ export class AppStartup {
 
   private attachValidator(): void {
     this.playback.setValidationHook((lineIndex, plainText) => {
-      if (!this.settings.sttEnabled()) { return null; }
+      if (!this.settings.sttEnabled()) {
+        return null;
+      }
       const done = this.validation.begin(lineIndex, plainText);
-      return done?.finally(() => {
-        this.validation.dispose();
-        const result = this.validation.results().get(lineIndex);
-        if (result?.status !== 'scored' && result?.status !== 'failed') { return; }
-        this.timer.recordStars(lineIndex, result.stars ?? 0);
-        this.recordAttempt(lineIndex, plainText, result);
-      }) ?? null;
+      return (
+        done?.finally(() => {
+          this.validation.dispose();
+          const result = this.validation.results().get(lineIndex);
+          if (result?.status !== 'scored' && result?.status !== 'failed') {
+            return;
+          }
+          this.timer.recordStars(lineIndex, result.stars ?? 0);
+          this.recordAttempt(lineIndex, plainText, result);
+        }) ?? null
+      );
     });
 
     this.playback.setValidationAbort(() => this.validation.cancel());
@@ -78,8 +84,12 @@ export class AppStartup {
 
   private attachRepeatPolicy(): void {
     this.playback.setRepeatPolicy((lineIndex, repeatsDone) => {
-      if (!this.settings.sttEnabled() || !this.settings.repeatUntilFive()) { return false; }
-      if (repeatsDone >= MAX_REPEATS) { return false; }
+      if (!this.settings.sttEnabled() || !this.settings.repeatUntilFive()) {
+        return false;
+      }
+      if (repeatsDone >= MAX_REPEATS) {
+        return false;
+      }
 
       const result = this.validation.results().get(lineIndex);
       return !result || result.stars === null || result.stars < MAX_STARS;
@@ -91,10 +101,14 @@ export class AppStartup {
     plainText: string,
     result: LineResult | undefined,
   ): void {
-    if (result?.status !== 'scored' && result?.status !== 'failed') { return; }
+    if (result?.status !== 'scored' && result?.status !== 'failed') {
+      return;
+    }
 
     const line = this.practice.lines()[lineIndex];
-    if (!line) { return; }
+    if (!line) {
+      return;
+    }
 
     this.coordinator.recordCandidate(lineIndex, line, {
       baseText: plainText,
@@ -126,7 +140,7 @@ export class AppStartup {
       if (this.voices.voices().length && !this.voices.hasEnglish()) {
         this.playback.stop();
         this.banner.show(MESSAGES.noEnglishVoice, 'no-voice');
-      } else {
+      } else if (this.voices.voicesLoaded()) {
         this.banner.clear('no-voice');
       }
     });

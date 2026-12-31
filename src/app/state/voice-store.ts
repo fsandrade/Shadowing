@@ -10,6 +10,9 @@ export class VoiceStore {
 
   readonly voices = signal<readonly SpeechSynthesisVoice[]>([]);
 
+  /** True once refresh() has successfully populated voices at least once. */
+  readonly voicesLoaded = signal(false);
+
   readonly englishVoices = computed(() => this.voices().filter(isEnglish));
 
   readonly selected = computed(() => pickVoice(this.voices(), this.settings.voiceName()));
@@ -18,24 +21,11 @@ export class VoiceStore {
 
   constructor() {
     this.speaker.onVoicesChanged(() => this.refresh());
-    // Prime the synthesiser at startup so the voice picker and autoplay are
-    // ready immediately. On Edge (Android) voices only load on the first
-    // speak(), so fire a silent (non-empty) utterance to trigger voice loading
-    // before the user opens settings or starts a session. A space is effectively
-    // silent but non-empty, so the browser queues it and populates the voice list.
+    // Trigger voice loading at startup. On Edge (Android) voices only load on
+    // the first speak(), so fire a silent utterance to populate the voice list
+    // before the user opens settings or starts a session.
     if (!this.speaker.voices().length && this.speaker.supported) {
-      void this.speaker.speak(' ', { rate: 1, voice: null });
-      // voiceschanged can fire before getVoices() reports the voices, so retry
-      // refresh briefly to make sure we capture them once they are ready.
-      let attempts = 0;
-      const retry = () => {
-        this.refresh();
-        if (++attempts >= 20 || this.speaker.voices().length) {
-          return;
-        }
-        setTimeout(retry, 100);
-      };
-      setTimeout(retry, 100);
+      void this.speaker.speak('', { rate: 1, voice: null });
     }
   }
 
@@ -45,5 +35,6 @@ export class VoiceStore {
       return;
     }
     this.voices.set(next);
+    this.voicesLoaded.set(true);
   }
 }

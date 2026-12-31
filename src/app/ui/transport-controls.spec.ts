@@ -23,8 +23,7 @@ const DATA = TEST_CATALOG;
 class Host {}
 
 function render(opts: { voices?: SpeechSynthesisVoice[]; stt?: boolean } = {}) {
-  const voices = opts.voices
-    ?? ([{ name: 'David', lang: 'en-US' }] as SpeechSynthesisVoice[]);
+  const voices = opts.voices ?? ([{ name: 'David', lang: 'en-US' }] as SpeechSynthesisVoice[]);
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     providers: [
@@ -73,8 +72,13 @@ describe('TransportControls structure', () => {
   it('renders as <div class="transport"> with just the core controls', () => {
     const { transport } = render();
     expect(transport.classList.contains('transport')).toBe(true);
-    expect([...transport.querySelectorAll('button')].map((b) => b.id))
-      .toEqual(['play', 'next', 'blur', 'repeat', 'finish']);
+    expect([...transport.querySelectorAll('button')].map((b) => b.id)).toEqual([
+      'play',
+      'next',
+      'blur',
+      'repeat',
+      'finish',
+    ]);
   });
 
   it('keeps the vanilla titles the specs and tooltips rely on', () => {
@@ -96,12 +100,20 @@ describe('TransportControls play label', () => {
 });
 
 describe('TransportControls disabled state', () => {
-  it('disables play and next when no English voice exists', () => {
+  it('enables play and next when no voices are loaded yet', () => {
+    const { btn } = render({
+      voices: [] as SpeechSynthesisVoice[],
+    });
+    expect(btn('play').disabled).toBe(false);
+    expect(btn('next').disabled).toBe(false);
+  });
+
+  it('enables play and next when only non-English voices exist', () => {
     const { btn } = render({
       voices: [{ name: 'Maria', lang: 'pt-BR' }] as SpeechSynthesisVoice[],
     });
-    expect(btn('play').disabled).toBe(true);
-    expect(btn('next').disabled).toBe(true);
+    expect(btn('play').disabled).toBe(false);
+    expect(btn('next').disabled).toBe(false);
   });
 
   it('disables play and next when the deck is empty', () => {
