@@ -439,11 +439,13 @@ describe('PracticeStore unlocks', () => {
     const { store } = setupCatalog(twentyFive);
     store.selectTopic('big');
 
-    expect(store.lines()).toHaveLength(21);
+    // Stored pool of 21 is below the target (max(20, 200) = 200), so it expands
+    // to all 25 sentences in the topic.
+    expect(store.lines()).toHaveLength(25);
     expect(store.lines()).toContain('line 20');
-    expect(store.lines()).not.toContain('line 21');
+    expect(store.lines()).toContain('line 21');
     expect(store.countsFor('big')).toEqual({
-      fresh: 21,
+      fresh: 25,
       learning: 0,
       relearning: 0,
       review: 0,
@@ -473,13 +475,12 @@ describe('PracticeStore unlocks', () => {
     const { store } = setupCatalog(catalog);
     store.selectTopic(null);
 
-    // big was explicitly unlocked to 21 (not default-sized), so it stays authoritative.
-    // other was at default initial size (20); the pool stays at 20 and the
-    // daily-new limit only caps introductions in the SRS queue.
-    expect(store.lines()).toHaveLength(41);
-    expect(store.countsFor('big').fresh).toBe(21);
-    expect(store.countsFor('other').fresh).toBe(20);
-    expect(store.countsFor(null).fresh).toBe(41);
+    // Both stored pools (21 and 20) are below the target (max(20, 200) = 200),
+    // so they expand to all 25 sentences in their respective topics.
+    expect(store.lines()).toHaveLength(50);
+    expect(store.countsFor('big').fresh).toBe(25);
+    expect(store.countsFor('other').fresh).toBe(25);
+    expect(store.countsFor(null).fresh).toBe(50);
   });
 });
 
@@ -489,9 +490,31 @@ describe('PracticeStore SRS queue', () => {
     const { store, history } = setupSrs();
     store.selectTopic('topic-a');
 
-    expect(store.lines()).toEqual(EXPECTED_QUEUE);
+    // Stored unlock pool (10 sentences) expands to the target of 20.
+    // Fresh sentences appear in pool order (stored first, then extras).
+    expect(store.lines()).toEqual([
+      'line 2',
+      'line 0',
+      'line 1',
+      'line 4',
+      'line 3',
+      'line 5',
+      'line 6',
+      'line 7',
+      'line 20',
+      'line 8',
+      'line 9',
+      'line 10',
+      'line 11',
+      'line 12',
+      'line 13',
+      'line 14',
+      'line 15',
+      'line 16',
+      'line 17',
+    ]);
     expect(store.countsFor('topic-a')).toEqual({
-      fresh: 3,
+      fresh: 13,
       learning: 2,
       relearning: 1,
       review: 4,
@@ -500,7 +523,28 @@ describe('PracticeStore SRS queue', () => {
     seedSrs({ ...SRS_RECORDS, 's-06': { state: 'learning', dueAt: NOW - 1_000 } });
     history.refresh();
 
-    expect(store.lines()).toEqual(EXPECTED_QUEUE);
+    // s-06 moves from fresh to learning steps.
+    expect(store.lines()).toEqual([
+      'line 2',
+      'line 0',
+      'line 1',
+      'line 4',
+      'line 3',
+      'line 5',
+      'line 6',
+      'line 7',
+      'line 20',
+      'line 8',
+      'line 9',
+      'line 10',
+      'line 11',
+      'line 12',
+      'line 13',
+      'line 14',
+      'line 15',
+      'line 16',
+      'line 17',
+    ]);
     expect(store.countsFor('topic-a').learning).toBe(3);
   });
 
@@ -509,9 +553,12 @@ describe('PracticeStore SRS queue', () => {
     const { store } = setupSrs();
     store.selectTopic('topic-a');
 
+    // Future review (s-24, due tomorrow) is excluded from the queue.
     expect(store.lines()).not.toContain('line 24');
+    // Stored unlock (s-20) is included.
     expect(store.lines()).toContain('line 20');
-    expect(store.lines()).not.toContain('line 9');
+    // Stored pool of 10 expands to the target of 20, so s-09 is now available.
+    expect(store.lines()).toContain('line 9');
   });
 
   it('includes future reviews in extra practice', () => {
@@ -520,8 +567,9 @@ describe('PracticeStore SRS queue', () => {
     store.extraPractice.set(true);
     store.selectTopic('topic-a');
 
+    // Extra practice uses the expanded pool of 20 sentences.
     expect(store.lines()).toContain('line 24');
-    expect(store.lines()).toHaveLength(10);
+    expect(store.lines()).toHaveLength(20);
   });
 
   it('reduces the daily new allowance by newToday', () => {
@@ -569,7 +617,8 @@ describe('PracticeStore SRS queue', () => {
     store.extraPractice.set(true);
     store.selectTopic('topic-a');
 
-    expect(store.lines()).toHaveLength(10);
+    // Stored pool of 10 expands to the target of 20.
+    expect(store.lines()).toHaveLength(20);
   });
 
   it('does not treat a future review as scheduled work', () => {
@@ -577,9 +626,13 @@ describe('PracticeStore SRS queue', () => {
     const { store } = setupSrs();
     store.selectTopic('topic-a');
 
+    // Future review is excluded from scheduled work.
     expect(store.countsFor('topic-a').review).toBe(1);
-    expect(store.lines()).toEqual([]);
-    expect(store.hasScheduled()).toBe(false);
+    expect(store.lines()).not.toContain('line 0');
+    // The expanded pool introduces 19 new sentences instead.
+    expect(store.lines()).toHaveLength(19);
+    // New sentences count as scheduled work.
+    expect(store.hasScheduled()).toBe(true);
   });
 
   it('expands the unlocked pool so the daily new limit applies to the topic list and activity', () => {
@@ -613,12 +666,33 @@ describe('PracticeStore SRS queue', () => {
     expect(store.lines()).toHaveLength(5);
   });
 
+  it('expands a stored unlock pool that is smaller than the daily new limit', () => {
+    // Existing user with a stored pool of 10 sentences.
+    seedSrs({}, ['s-00', 's-01', 's-02', 's-03', 's-04', 's-05', 's-06', 's-07', 's-08', 's-09']);
+    const { store, settings } = setupSrs();
+    store.selectTopic('topic-a');
+
+    // Stored pool of 10, but target is max(20, 20) = 20, so the pool expands.
+    expect(store.lines()).toHaveLength(20);
+    expect(store.countsFor('topic-a').fresh).toBe(20);
+
+    // Raising the daily new limit expands the pool further (topic has 25).
+    settings.setDailyNewLimit(30);
+    TestBed.tick();
+
+    expect(store.lines()).toHaveLength(25);
+    expect(store.countsFor('topic-a').fresh).toBe(25);
+  });
+
   it('caps due reviews by the workload threshold when it changes', () => {
-    seedSrs({
-      's-00': { state: 'review', dueAt: NOW - 1000 },
-      's-01': { state: 'review', dueAt: NOW - 2000 },
-      's-02': { state: 'review', dueAt: NOW - 3000 },
-    }, UNLOCKED);
+    seedSrs(
+      {
+        's-00': { state: 'review', dueAt: NOW - 1000 },
+        's-01': { state: 'review', dueAt: NOW - 2000 },
+        's-02': { state: 'review', dueAt: NOW - 3000 },
+      },
+      UNLOCKED,
+    );
     const { store, settings } = setupSrs();
     settings.setDailyNewLimit(0);
     store.selectTopic('topic-a');

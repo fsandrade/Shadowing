@@ -3,6 +3,7 @@ import { type Sentence, sentencesIn, type Topic, topicsIn } from '../core/catalo
 import { srsCounts, type SrsCounts } from '../core/srs/counts';
 import { buildSrsQueue } from '../core/srs/queue';
 import { initialUnlockedIds } from '../core/unlock';
+import { sortByDifficulty } from '../core/word-count';
 import { type Rng, shuffle } from '../core/shuffle';
 import { Clock } from '../platform/clock';
 import { RANDOM } from '../platform/rng';
@@ -147,13 +148,27 @@ export class PracticeStore {
       // loaded for the activity. When a topic has no stored unlock pool at all
       // (a fresh topic), the pool is created at max(initialUnlockedCount,
       // dailyNewLimit) so changing the setting changes the topic list and the
-      // activity. An explicitly stored pool (including an empty one) is used as
-      //-is and never shrunk or expanded.
+      // activity. When a stored pool exists but is smaller than the target (for
+      // example, existing users whose history predates this change), the pool is
+      // expanded up to the target so the setting takes effect for them too. An
+      // explicitly stored pool at or above the target is used as-is and never
+      // shrunk.
       const target = Math.max(config.initialUnlockedCount, config.dailyNewLimit);
       let ids: readonly string[];
       if (stored === undefined) {
+        // Fresh topic with no stored entry: create the pool at the target size.
         ids = initialUnlockedIds(group, target);
+      } else if (stored.length > 0 && stored.length < target) {
+        // Existing user whose stored pool predates the daily-new-limit change:
+        // expand the non-empty pool up to the target so the setting takes effect.
+        const storedSet = new Set(stored);
+        const extras = sortByDifficulty(group)
+          .filter((s) => !storedSet.has(s.id))
+          .slice(0, target - stored.length);
+        ids = [...stored, ...extras.map((s) => s.id)];
       } else {
+        // Explicitly stored pool (including empty ones) is authoritative:
+        // used as-is, never shrunk or expanded.
         ids = stored;
       }
       for (const sentenceId of ids) {

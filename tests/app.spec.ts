@@ -865,7 +865,7 @@ test('repeat keeps a below-five line in play and persists', async ({ page }) => 
 
 test('a review-only topic starts without any New sentences', async ({ page }) => {
   installFakeAudio(page);
-  const ids = DECK_SENTENCE_IDS['opinions-disagreement-persuasion']!.slice(0, 2);
+  const ids = DECK_SENTENCE_IDS['opinions-disagreement-persuasion']!.slice(0, 20);
   const now = Date.now();
   await seedOnce(
     page,
@@ -893,12 +893,12 @@ test('a review-only topic starts without any New sentences', async ({ page }) =>
 
   const tile = page.locator('[data-deck-id="opinions-disagreement-persuasion"]');
   await expect(tile.locator('.deck-count').first()).toHaveText('N 0');
-  await expect(tile.locator('.deck-count').nth(3)).toHaveText('R 2');
+  await expect(tile.locator('.deck-count').nth(3)).toHaveText('R 20');
   await expect(page.locator('.empty-schedule')).toHaveCount(0);
   await expect(page.locator('#startActivity')).toBeEnabled();
 
   await page.locator('#startActivity').click();
-  await expect(page.locator('.lines p')).toHaveCount(2);
+  await expect(page.locator('.lines p')).toHaveCount(20);
 });
 
 test('an empty scope explains itself and extra practice leaves the schedule alone', async ({
@@ -906,7 +906,7 @@ test('an empty scope explains itself and extra practice leaves the schedule alon
 }) => {
   installFakeAudio(page);
   await installFakeSpeech(page);
-  const ids = DECK_SENTENCE_IDS['opinions-disagreement-persuasion']!.slice(0, 2);
+  const ids = DECK_SENTENCE_IDS['opinions-disagreement-persuasion']!.slice(0, 20);
   const now = Date.now();
   await seedOnce(
     page,
@@ -939,7 +939,7 @@ test('an empty scope explains itself and extra practice leaves the schedule alon
 
   const before = await readProgress(page);
   await page.locator('#extraPractice').click();
-  await expect(page.locator('.lines p')).toHaveCount(2);
+  await expect(page.locator('.lines p')).toHaveCount(20);
   const firstLine = await page.locator('.lines p.current .text').innerText();
   // Four stars keeps the rating 'good' while still scoring the attempt.
   await page.evaluate((t) => {
@@ -959,7 +959,7 @@ test('an empty scope explains itself and extra practice leaves the schedule alon
 
 test('every topic tile shows New, Learning, Relearning and Review counts', async ({ page }) => {
   installFakeAudio(page);
-  const ids = DECK_SENTENCE_IDS['opinions-disagreement-persuasion']!.slice(0, 4);
+  const ids = DECK_SENTENCE_IDS['opinions-disagreement-persuasion']!.slice(0, 20);
   const now = Date.now();
   await seedOnce(
     page,
@@ -978,10 +978,10 @@ test('every topic tile shows New, Learning, Relearning and Review counts', async
   await page.locator('[data-kind-id="speaking"]').click();
 
   const tile = page.locator('[data-deck-id="opinions-disagreement-persuasion"]');
-  await expect(tile.locator('.deck-count')).toHaveText(['N 1', 'L 1', 'RL 1', 'R 1']);
+  await expect(tile.locator('.deck-count')).toHaveText(['N 17', 'L 1', 'RL 1', 'R 1']);
   await expect(tile).toHaveAttribute(
     'aria-label',
-    'Topic: 1 new, 1 learning, 1 relearning, 1 review',
+    'Topic: 17 new, 1 learning, 1 relearning, 1 review',
   );
 });
 

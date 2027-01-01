@@ -6,7 +6,8 @@ import { PROGRESS_KEY } from '../data/progress-storage';
 import { SENTENCE_IDS } from '../data/progress-service';
 import { RANDOM } from '../platform/rng';
 import {
-  SPEECH_RECOGNITION_CTOR, type SpeechRecognitionCtor,
+  SPEECH_RECOGNITION_CTOR,
+  type SpeechRecognitionCtor,
 } from '../platform/speech-recognition';
 import { SafeStorage } from '../platform/storage';
 import { CATALOG } from '../state/catalog-token';
@@ -23,14 +24,19 @@ beforeEach(() => {
 
 function master(...ids: string[]): void {
   const base = Date.parse('2026-11-20T09:00:00.000Z');
-  localStorage.setItem('shadowing.attempts', JSON.stringify(
-    ids.flatMap((sentenceId) => [0, 1, 2].map((i) => ({
-      sentenceId,
-      status: 'scored',
-      stars: 5,
-      attemptedAt: new Date(base + i).toISOString(),
-    }))),
-  ));
+  localStorage.setItem(
+    'shadowing.attempts',
+    JSON.stringify(
+      ids.flatMap((sentenceId) =>
+        [0, 1, 2].map((i) => ({
+          sentenceId,
+          status: 'scored',
+          stars: 5,
+          attemptedAt: new Date(base + i).toISOString(),
+        })),
+      ),
+    ),
+  );
 }
 
 const ALL_UNLOCKED = {
@@ -43,27 +49,37 @@ function seedV4(
   unlocked: Record<string, readonly string[]>,
   sentences: Record<string, Record<string, unknown>> = {},
 ): void {
-  localStorage.setItem(PROGRESS_KEY, JSON.stringify({
-    version: 4,
-    sentences,
-    days: {},
-    newByDay: {},
-    unlocks: Object.fromEntries(Object.entries(unlocked).map(([topicId, ids]) => [
-      topicId,
-      { topicId, unlockedSentenceIds: [...ids], lastUnlockedAt: null },
-    ])),
-    scheduledAttempts: [],
-    recentAttemptIds: [],
-  }));
+  localStorage.setItem(
+    PROGRESS_KEY,
+    JSON.stringify({
+      version: 4,
+      sentences,
+      days: {},
+      newByDay: {},
+      unlocks: Object.fromEntries(
+        Object.entries(unlocked).map(([topicId, ids]) => [
+          topicId,
+          { topicId, unlockedSentenceIds: [...ids], lastUnlockedAt: null },
+        ]),
+      ),
+      scheduledAttempts: [],
+      recentAttemptIds: [],
+    }),
+  );
 }
 
 function dueReviews(ids: readonly string[]): Record<string, Record<string, unknown>> {
-  return Object.fromEntries(ids.map((sentenceId) => [sentenceId, {
-    sentenceId,
-    state: 'review',
-    dueAt: Date.now() - 1000,
-    intervalDays: 10,
-  }]));
+  return Object.fromEntries(
+    ids.map((sentenceId) => [
+      sentenceId,
+      {
+        sentenceId,
+        state: 'review',
+        dueAt: Date.now() - 1000,
+        intervalDays: 10,
+      },
+    ]),
+  );
 }
 
 @Component({
@@ -71,8 +87,6 @@ function dueReviews(ids: readonly string[]): Record<string, Record<string, unkno
   template: `<main appActivityChooser></main>`,
 })
 class Host {}
-
-
 
 class FakeRecognition {
   lang = '';
@@ -91,7 +105,9 @@ function render(extra: unknown[] = []) {
   const store = new Map<string, unknown>();
   for (const key of Object.keys(localStorage).filter((k) => k.startsWith('shadowing.'))) {
     const raw = localStorage.getItem(key);
-    if (raw !== null) { store.set(key, JSON.parse(raw) as unknown); }
+    if (raw !== null) {
+      store.set(key, JSON.parse(raw) as unknown);
+    }
   }
 
   TestBed.resetTestingModule();
@@ -101,13 +117,22 @@ function render(extra: unknown[] = []) {
       { provide: CATALOG, useValue: TEST_CATALOG },
       { provide: RANDOM, useValue: NO_SHUFFLE },
       { provide: SENTENCE_IDS, useValue: new Map<string, string>() },
-      { provide: SPEECH_RECOGNITION_CTOR, useValue: FakeRecognition as unknown as SpeechRecognitionCtor },
+      {
+        provide: SPEECH_RECOGNITION_CTOR,
+        useValue: FakeRecognition as unknown as SpeechRecognitionCtor,
+      },
       {
         provide: SafeStorage,
         useValue: {
           read: (key: string) => store.get(key) ?? null,
-          write: (key: string, value: unknown) => { store.set(key, value); return true; },
-          remove: (key: string) => { store.delete(key); return true; },
+          write: (key: string, value: unknown) => {
+            store.set(key, value);
+            return true;
+          },
+          remove: (key: string) => {
+            store.delete(key);
+            return true;
+          },
         } as unknown as SafeStorage,
       },
     ],
@@ -169,14 +194,16 @@ describe('ActivityChooser', () => {
 
     cards()[0].click();
     fixture.detectChanges();
-    expect(root.querySelector<HTMLButtonElement>('#allTopics')!.getAttribute('aria-pressed'))
-      .toBe('false');
+    expect(root.querySelector<HTMLButtonElement>('#allTopics')!.getAttribute('aria-pressed')).toBe(
+      'false',
+    );
 
     root.querySelector<HTMLButtonElement>('#allTopics')!.click();
     fixture.detectChanges();
 
-    expect(root.querySelector<HTMLButtonElement>('#allTopics')!.getAttribute('aria-pressed'))
-      .toBe('true');
+    expect(root.querySelector<HTMLButtonElement>('#allTopics')!.getAttribute('aria-pressed')).toBe(
+      'true',
+    );
     expect(start().disabled).toBe(false);
   });
 
@@ -229,8 +256,9 @@ describe('ActivityChooser', () => {
     cards()[0].click();
     fixture.detectChanges();
 
-    expect([...root.querySelectorAll('.source-tabs button')].map((b) => b.textContent?.trim()))
-      .toEqual(['Topic', 'My text']);
+    expect(
+      [...root.querySelectorAll('.source-tabs button')].map((b) => b.textContent?.trim()),
+    ).toEqual(['Topic', 'My text']);
     expect(root.querySelector('#decks')).not.toBeNull();
 
     root.querySelector<HTMLButtonElement>('#srcCustom')!.click();
@@ -289,10 +317,12 @@ describe('ActivityChooser', () => {
     fixture.detectChanges();
 
     let release!: () => void;
-    const pending = new Promise<void>((resolveNow) => { release = resolveNow; });
-    const startSpy = vi.spyOn(flow, 'start').mockImplementation(
-      () => pending as unknown as ReturnType<FlowStore['start']>,
-    );
+    const pending = new Promise<void>((resolveNow) => {
+      release = resolveNow;
+    });
+    const startSpy = vi
+      .spyOn(flow, 'start')
+      .mockImplementation(() => pending as unknown as ReturnType<FlowStore['start']>);
 
     start().click();
     start().click();
@@ -361,8 +391,10 @@ describe('ActivityChooser SRS gate', () => {
     const overview = root.querySelector('[appDailyOverview]')!;
     expect(overview).not.toBeNull();
     expect(overview.querySelector('[data-stat="reviews-due"]')).not.toBeNull();
-    expect(overview.compareDocumentPosition(root.querySelector('#decks')!) &
-      Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      overview.compareDocumentPosition(root.querySelector('#decks')!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it('enables Start for review-only scopes', () => {
@@ -386,21 +418,35 @@ describe('ActivityChooser SRS gate', () => {
     root.querySelector<HTMLButtonElement>('[data-deck-id="b"]')!.click();
     fixture.detectChanges();
 
-    expect(root.querySelector('.empty-schedule')?.textContent)
-      .toContain('Nothing scheduled right now');
+    expect(root.querySelector('.empty-schedule')?.textContent).toContain(
+      'Nothing scheduled right now',
+    );
     expect(start().disabled).toBe(true);
     const extra = root.querySelector<HTMLButtonElement>('#extraPractice')!;
     expect(extra.disabled).toBe(false);
   });
 
   it('disables Start when the only review is not due yet', () => {
-    seedV4({ a: ['s-a1'], b: [], c: [] }, {
-      's-a1': {
-        sentenceId: 's-a1',
-        state: 'review',
-        dueAt: Date.now() + 86_400_000,
+    seedV4(
+      { a: ['s-a1', 's-a2', 's-a3'], b: [], c: [] },
+      {
+        's-a1': {
+          sentenceId: 's-a1',
+          state: 'review',
+          dueAt: Date.now() + 86_400_000,
+        },
+        's-a2': {
+          sentenceId: 's-a2',
+          state: 'review',
+          dueAt: Date.now() + 86_400_000,
+        },
+        's-a3': {
+          sentenceId: 's-a3',
+          state: 'review',
+          dueAt: Date.now() + 86_400_000,
+        },
       },
-    });
+    );
 
     const { fixture, cards, root, start } = render();
     cards()[0].click();
@@ -409,8 +455,9 @@ describe('ActivityChooser SRS gate', () => {
     fixture.detectChanges();
 
     expect(start().disabled).toBe(true);
-    expect(root.querySelector('.empty-schedule')?.textContent)
-      .toContain('Nothing scheduled right now');
+    expect(root.querySelector('.empty-schedule')?.textContent).toContain(
+      'Nothing scheduled right now',
+    );
   });
 
   it('bases Start on the picked topic, not the previous session topic', () => {
@@ -460,15 +507,17 @@ describe('ActivityChooser practice panels', () => {
   };
 
   async function renderWith(totals: unknown) {
-    const r = render([{
-      provide: HistoryService,
-      useValue: {
-        totals: () => totals as ReturnType<HistoryService['totals']>,
-        srsProgress: () => new Map(),
-        unlocks: () => new Map(),
-        newTodayIds: () => new Set<string>(),
-      } as unknown as HistoryService,
-    }]);
+    const r = render([
+      {
+        provide: HistoryService,
+        useValue: {
+          totals: () => totals as ReturnType<HistoryService['totals']>,
+          srsProgress: () => new Map(),
+          unlocks: () => new Map(),
+          newTodayIds: () => new Set<string>(),
+        } as unknown as HistoryService,
+      },
+    ]);
     r.fixture.detectChanges();
     await r.fixture.whenStable();
     r.fixture.detectChanges();
@@ -519,8 +568,7 @@ describe('ActivityChooser practice panels', () => {
 
     expect(root.querySelector('[data-panel="all"] [data-stat="average"]')).toBeNull();
     expect(root.querySelector('[data-panel="today"] [data-stat="average"]')).toBeNull();
-    
-    expect(root.querySelector('[data-panel="all"] [data-stat="days"]')?.textContent)
-      .toMatch(/47/);
+
+    expect(root.querySelector('[data-panel="all"] [data-stat="days"]')?.textContent).toMatch(/47/);
   });
 });
