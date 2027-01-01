@@ -137,18 +137,6 @@ function groupsByTopic(sentences: readonly Sentence[]): Map<string, Sentence[]> 
   return groups;
 }
 
-function initialUnlocks(sentences: readonly Sentence[]): Record<string, TopicUnlockProgress> {
-  const unlocks: Record<string, TopicUnlockProgress> = {};
-  for (const [topicId, group] of groupsByTopic(sentences)) {
-    unlocks[topicId] = {
-      topicId,
-      unlockedSentenceIds: initialUnlockedIds(group, DEFAULT_SRS_CONFIG.initialUnlockedCount),
-      lastUnlockedAt: null,
-    };
-  }
-  return unlocks;
-}
-
 function count(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
@@ -559,7 +547,10 @@ export class ProgressStorage {
       sentences: {},
       days: {},
       newByDay: {},
-      unlocks: initialUnlocks(this.catalogSentences),
+      // No default unlocks here: availableFor() creates the unlocked pool at
+      // max(initialUnlockedCount, dailyNewLimit) so the Daily new sentences
+      // per topic setting takes effect in the topic list and activity.
+      unlocks: {},
       scheduledAttempts: [],
       recentAttemptIds: [],
     };

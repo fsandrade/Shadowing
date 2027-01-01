@@ -286,7 +286,7 @@ test('starting on one topic narrows the list and renumbers from one', async ({ p
   await seedSrsSettings(page, { srsDailyNewLimit: 60 });
   await gotoApp(page, { topic: 'everyday-life' });
 
-  await expect(page.locator('.lines p')).toHaveCount(20);
+  await expect(page.locator('.lines p')).toHaveCount(60);
   await expect(page.locator('.lines p .num').first()).toHaveText('1');
   await expect(page.locator('.lines p .num').nth(1)).toHaveText('2');
 });
@@ -710,7 +710,7 @@ test('a failed sentence stays and graduating one unlocks another', async ({ page
 
   // 1. An "again" rating reschedules the sentence for now; it stays in play.
   const initialTexts = await page.locator('.lines p .text').allInnerTexts();
-  expect(initialTexts).toHaveLength(20);
+  expect(initialTexts).toHaveLength(60);
   const failedText = initialTexts[0]!;
   await page.evaluate(() => {
     (window as any).__fakeTranscript = 'completely wrong words';
@@ -747,7 +747,7 @@ test('a fully reviewed topic has no scheduled work but keeps four counts and ext
   installFakeAudio(page);
   await seedSrsSettings(page, { srsDailyNewLimit: 60 });
   await gotoApp(page, { activity: 'speaking', topic: 'opinions-disagreement-persuasion' });
-  await expect(page.locator('.lines p')).toHaveCount(20);
+  await expect(page.locator('.lines p')).toHaveCount(60);
 
   const now = Date.now();
   const ids = DECK_SENTENCE_IDS['opinions-disagreement-persuasion']!;

@@ -142,11 +142,20 @@ export class PracticeStore {
     const available: Sentence[] = [];
     for (const [id, group] of groups) {
       const stored = unlocks.get(id)?.unlockedSentenceIds;
-      const target = config.initialUnlockedCount;
-      // Keep the unlocked pool at the configured initial size. The daily-new
-      // limit is applied as a cap on introductions inside the SRS queue, not
-      // as a floor that inflates the pool.
-      const ids = stored ?? initialUnlockedIds(group, target);
+      // The unlocked pool must be large enough for the "Daily new sentences per
+      // topic" setting to take effect in the topic list counts and in the amount
+      // loaded for the activity. When a topic has no stored unlock pool at all
+      // (a fresh topic), the pool is created at max(initialUnlockedCount,
+      // dailyNewLimit) so changing the setting changes the topic list and the
+      // activity. An explicitly stored pool (including an empty one) is used as
+      //-is and never shrunk or expanded.
+      const target = Math.max(config.initialUnlockedCount, config.dailyNewLimit);
+      let ids: readonly string[];
+      if (stored === undefined) {
+        ids = initialUnlockedIds(group, target);
+      } else {
+        ids = stored;
+      }
       for (const sentenceId of ids) {
         const sentence = byId.get(sentenceId);
         if (sentence) {

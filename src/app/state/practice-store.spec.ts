@@ -581,6 +581,56 @@ describe('PracticeStore SRS queue', () => {
     expect(store.lines()).toEqual([]);
     expect(store.hasScheduled()).toBe(false);
   });
+
+  it('expands the unlocked pool so the daily new limit applies to the topic list and activity', () => {
+    // No stored unlocks → the pool is created fresh at the target size.
+    const { store, settings } = setupSrs();
+    store.selectTopic('topic-a');
+
+    // Default limit is 20; pool is created at 20.
+    expect(store.lines()).toHaveLength(20);
+    expect(store.countsFor('topic-a').fresh).toBe(20);
+
+    // Raising the limit expands the pool further (topic has 25 sentences).
+    settings.setDailyNewLimit(100);
+    TestBed.tick();
+
+    expect(store.lines()).toHaveLength(25);
+    expect(store.countsFor('topic-a').fresh).toBe(25);
+  });
+
+  it('does not shrink the pool when the daily new limit is lowered', () => {
+    const { store, settings } = setupSrs();
+    store.selectTopic('topic-a');
+
+    expect(store.lines()).toHaveLength(20);
+
+    settings.setDailyNewLimit(5);
+    TestBed.tick();
+
+    // Pool stays at 20 (sentences remain available), only 5 are introduced today.
+    expect(store.countsFor('topic-a').fresh).toBe(20);
+    expect(store.lines()).toHaveLength(5);
+  });
+
+  it('caps due reviews by the workload threshold when it changes', () => {
+    seedSrs({
+      's-00': { state: 'review', dueAt: NOW - 1000 },
+      's-01': { state: 'review', dueAt: NOW - 2000 },
+      's-02': { state: 'review', dueAt: NOW - 3000 },
+    }, UNLOCKED);
+    const { store, settings } = setupSrs();
+    settings.setDailyNewLimit(0);
+    store.selectTopic('topic-a');
+
+    // 3 due reviews, default workload threshold 20 → all 3 loaded.
+    expect(store.lines()).toHaveLength(3);
+
+    settings.setWorkloadThreshold(1);
+    TestBed.tick();
+
+    expect(store.lines()).toHaveLength(1);
+  });
 });
 
 describe('PracticeStore navigation', () => {
