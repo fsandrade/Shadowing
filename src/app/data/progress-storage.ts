@@ -10,6 +10,7 @@ import { DEFAULT_SRS_CONFIG } from '../core/srs/types';
 import { initialUnlockedIds, nextUnlockId, unlockedSentences } from '../core/unlock';
 import { SafeStorage } from '../platform/storage';
 import { CATALOG } from '../state/catalog-token';
+import { SettingsStore } from '../state/settings-store';
 
 export const PROGRESS_KEY = 'shadowing.progress';
 export const RECENT_ATTEMPTS_KEY = 'shadowing.attempts';
@@ -135,18 +136,6 @@ function groupsByTopic(sentences: readonly Sentence[]): Map<string, Sentence[]> 
     groups.set(sentence.topicId, group);
   }
   return groups;
-}
-
-function initialUnlocks(sentences: readonly Sentence[]): Record<string, TopicUnlockProgress> {
-  const unlocks: Record<string, TopicUnlockProgress> = {};
-  for (const [topicId, group] of groupsByTopic(sentences)) {
-    unlocks[topicId] = {
-      topicId,
-      unlockedSentenceIds: initialUnlockedIds(group, DEFAULT_SRS_CONFIG.initialUnlockedCount),
-      lastUnlockedAt: null,
-    };
-  }
-  return unlocks;
 }
 
 function count(value: unknown): number {
@@ -548,6 +537,7 @@ function scheduledSentence(
 export class ProgressStorage {
   private readonly storage = inject(SafeStorage);
   private readonly catalog = inject(CATALOG);
+  private readonly settings = inject(SettingsStore);
 
   private get catalogSentences(): readonly Sentence[] {
     return this.catalog.sentences;
@@ -559,7 +549,10 @@ export class ProgressStorage {
       sentences: {},
       days: {},
       newByDay: {},
-      unlocks: initialUnlocks(this.catalogSentences),
+      // No default unlocks here: availableFor() creates the unlocked pool at
+      // max(initialUnlockedCount, dailyNewLimit) so the Daily new sentences
+      // per topic setting takes effect in the topic list and activity.
+      unlocks: {},
       scheduledAttempts: [],
       recentAttemptIds: [],
     };
@@ -668,7 +661,10 @@ export class ProgressStorage {
     const sentences = sentencesIn(catalog, topicId);
     const existing = progress.unlocks[topicId];
     const unlockedIds = existing?.unlockedSentenceIds
-      ?? initialUnlockedIds(sentences, DEFAULT_SRS_CONFIG.initialUnlockedCount);
+      ?? initialUnlockedIds(
+        sentences,
+        Math.max(DEFAULT_SRS_CONFIG.initialUnlockedCount, this.settings.srsConfig().dailyNewLimit),
+      );
     const next = nextUnlockId(sentences, unlockedIds);
     if (!next) { return true; }
 
